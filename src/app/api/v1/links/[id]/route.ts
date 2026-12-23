@@ -1,8 +1,10 @@
 import { NextRequest } from "next/server";
-import { createRequestId, handleApiError, jsonOk } from "@/lib/api-response";
+import { createRequestId, handleApiError, jsonOk, parseJsonBody } from "@/lib/api-response";
 import { requireAuth } from "@/lib/auth";
+import { assertSameOrigin } from "@/lib/csrf";
 import { logger } from "@/lib/logger";
-import { updateLinkSchema, uuidSchema } from "@/lib/validators";
+import { getCanonicalOrigin } from "@/lib/utils";
+import { updateLinkSchemaForOrigin, uuidSchema } from "@/lib/validators";
 import {
   deleteUserLink,
   getUserLinkById,
@@ -20,7 +22,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
     const { id } = await context.params;
     const validId = uuidSchema.parse(id);
 
-    const origin = process.env.NEXT_PUBLIC_APP_URL?.trim() || request.nextUrl.origin;
+    const origin = getCanonicalOrigin(request.nextUrl.origin);
     const link = await getUserLinkById(session.userId, validId, origin);
     return jsonOk(link, 200, requestId);
   } catch (error) {
@@ -31,14 +33,15 @@ export async function GET(request: NextRequest, context: RouteContext) {
 export async function PATCH(request: NextRequest, context: RouteContext) {
   const requestId = createRequestId();
   try {
+    assertSameOrigin(request);
     const session = await requireAuth();
     const { id } = await context.params;
     const validId = uuidSchema.parse(id);
 
-    const body = await request.json();
-    const input = updateLinkSchema.parse(body);
+    const origin = getCanonicalOrigin(request.nextUrl.origin);
+    const body = await parseJsonBody(request);
+    const input = updateLinkSchemaForOrigin(origin).parse(body);
 
-    const origin = process.env.NEXT_PUBLIC_APP_URL?.trim() || request.nextUrl.origin;
     const updated = await updateUserLink(session.userId, validId, input, origin);
 
     logger.info(
@@ -53,9 +56,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   }
 }
 
-export async function DELETE(_request: NextRequest, context: RouteContext) {
+export async function DELETE(request: NextRequest, context: RouteContext) {
   const requestId = createRequestId();
   try {
+    assertSameOrigin(request);
     const session = await requireAuth();
     const { id } = await context.params;
     const validId = uuidSchema.parse(id);

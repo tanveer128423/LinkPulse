@@ -32,7 +32,7 @@ export function generateShortCode(): string {
       return candidate;
     }
   }
-  return nanoidBase62();
+  throw new Error("Unable to generate a non-reserved short code.");
 }
 
 export function isValidShortCodeFormat(code: string): boolean {

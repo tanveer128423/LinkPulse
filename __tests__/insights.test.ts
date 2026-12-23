@@ -34,6 +34,7 @@ describe("buildInsightItems", () => {
     const unused = items.find((i) => i.id === "never-opened");
 
     expect(traffic?.metric).toBe("82%");
+    expect(traffic?.actionLabel).toBe("View all-time top");
     expect(expiring?.metric).toBe("3");
     expect(expiring?.actionQuery?.expiringSoon).toBe(true);
     expect(top?.metric).toBe("2,400");

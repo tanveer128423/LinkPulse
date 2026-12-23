@@ -80,7 +80,21 @@ export function Navbar({ user, onCreateClick }: NavbarProps) {
           </nav>
         </div>
 
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <Link
+            href="/api-docs"
+            aria-label="API Docs"
+            title="API Docs"
+            className={cn(
+              "inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors sm:hidden",
+              pathname === "/api-docs"
+                ? "bg-indigo-50 text-indigo-700"
+                : "text-slate-600 hover:bg-slate-100",
+            )}
+          >
+            <BookOpen className="h-4 w-4" />
+          </Link>
+
           {onCreateClick ? (
             <Button onClick={onCreateClick} size="md">
               <Plus className="h-4 w-4" />

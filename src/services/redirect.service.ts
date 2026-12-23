@@ -24,50 +24,55 @@ export async function resolveShortLink(
     return { kind: "not_found", shortCode };
   }
 
-  const now = new Date();
+  const referrerDomain = extractReferrerDomain(options.referrerHeader ?? null);
 
-  const link = await prisma.shortLink.findUnique({
-    where: { shortCode },
-    select: {
-      id: true,
-      originalUrl: true,
-      expiresAt: true,
-    },
-  });
-
-  if (!link) {
-    return { kind: "not_found", shortCode };
+  if (!options.trackVisit) {
+    // HEAD requests inspect status without incrementing visit counts
+    const link = await prisma.shortLink.findUnique({
+      where: { shortCode },
+      select: { id: true, originalUrl: true, expiresAt: true },
+    });
+    if (!link) return { kind: "not_found", shortCode };
+    if (link.expiresAt && link.expiresAt.getTime() <= Date.now()) {
+      return { kind: "expired", shortCode };
+    }
+    return { kind: "redirect", originalUrl: link.originalUrl, linkId: link.id };
   }
 
-  if (link.expiresAt && link.expiresAt.getTime() <= now.getTime()) {
-    return { kind: "expired", shortCode };
-  }
+  // Single transactional guard eliminates TOCTOU races on concurrent delete or expiration:
+  // only increments visit_count and records click_events if the link still exists AND is active.
+  return prisma.$transaction(async (tx) => {
+    const updatedRows = await tx.$queryRaw<Array<{ id: string; original_url: string }>>`
+      UPDATE short_links
+      SET
+        visit_count = visit_count + 1,
+        last_visited_at = NOW(),
+        updated_at = NOW()
+      WHERE short_code = ${shortCode}
+        AND (expires_at IS NULL OR expires_at > NOW())
+      RETURNING id, original_url
+    `;
 
-  if (options.trackVisit) {
-    const referrerDomain = extractReferrerDomain(options.referrerHeader ?? null);
-
-    // Atomic increment prevents lost updates under concurrent viral traffic spikes
-    await prisma.$transaction([
-      prisma.shortLink.update({
-        where: { id: link.id },
+    const updated = updatedRows[0];
+    if (updated) {
+      await tx.clickEvent.create({
         data: {
-          visitCount: { increment: 1 },
-          lastVisitedAt: now,
-        },
-      }),
-      prisma.clickEvent.create({
-        data: {
-          linkId: link.id,
-          visitedAt: now,
+          linkId: updated.id,
           referrerDomain,
         },
-      }),
-    ]);
-  }
+      });
+      return {
+        kind: "redirect",
+        originalUrl: updated.original_url,
+        linkId: updated.id,
+      };
+    }
 
-  return {
-    kind: "redirect",
-    originalUrl: link.originalUrl,
-    linkId: link.id,
-  };
+    // Distinguish missing/deleted (404) from expired (410)
+    const existing = await tx.shortLink.findUnique({
+      where: { shortCode },
+      select: { id: true },
+    });
+    return existing ? { kind: "expired", shortCode } : { kind: "not_found", shortCode };
+  });
 }

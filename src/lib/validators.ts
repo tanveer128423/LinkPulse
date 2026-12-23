@@ -10,8 +10,12 @@ export const LINK_CATEGORIES = [
 ] as const;
 
 export const MAX_URL_LENGTH = 2048;
+export const MAX_BCRYPT_PASSWORD_BYTES = 72;
 
-export function isSafeHttpUrl(raw: string): { valid: boolean; normalized?: string; reason?: string } {
+export function isSafeHttpUrl(
+  raw: string,
+  appOriginOverride?: string,
+): { valid: boolean; normalized?: string; reason?: string } {
   const trimmed = raw.trim();
   if (!trimmed) {
     return { valid: false, reason: "Destination URL is required." };
@@ -37,7 +41,7 @@ export function isSafeHttpUrl(raw: string): { valid: boolean; normalized?: strin
 
   // Prevent infinite self-redirect loops pointing back to this platform's /r/* routes
   try {
-    const appOrigin = new URL(getAppBaseUrl());
+    const appOrigin = new URL(appOriginOverride ?? getAppBaseUrl());
     if (
       parsed.hostname.toLowerCase() === appOrigin.hostname.toLowerCase() &&
       parsed.pathname.startsWith("/r/")
@@ -48,7 +52,7 @@ export function isSafeHttpUrl(raw: string): { valid: boolean; normalized?: strin
       };
     }
   } catch {
-    // Ignore malformed NEXT_PUBLIC_APP_URL env during validation
+    // Ignore malformed origin override during validation
   }
 
   return { valid: true, normalized: parsed.toString() };
@@ -66,7 +70,11 @@ export const registerSchema = z.object({
   password: z
     .string()
     .min(8, "Password must be at least 8 characters.")
-    .max(128, "Password must be 128 characters or fewer."),
+    .max(72, "Password must be 72 characters or fewer.")
+    .refine(
+      (val) => new TextEncoder().encode(val).byteLength <= MAX_BCRYPT_PASSWORD_BYTES,
+      { message: `Password must not exceed ${MAX_BCRYPT_PASSWORD_BYTES} bytes.` },
+    ),
   name: z
     .string()
     .trim()
@@ -80,22 +88,24 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Password is required.").max(128),
 });
 
-const safeUrlSchema = z
-  .string()
-  .trim()
-  .superRefine((val, ctx) => {
-    const result = isSafeHttpUrl(val);
-    if (!result.valid) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: result.reason ?? "Invalid destination URL.",
-      });
-    }
-  })
-  .transform((val) => {
-    const result = isSafeHttpUrl(val);
-    return result.normalized ?? val;
-  });
+function buildSafeUrlSchema(appOriginOverride?: string) {
+  return z
+    .string()
+    .trim()
+    .superRefine((val, ctx) => {
+      const result = isSafeHttpUrl(val, appOriginOverride);
+      if (!result.valid) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: result.reason ?? "Invalid destination URL.",
+        });
+      }
+    })
+    .transform((val) => {
+      const result = isSafeHttpUrl(val, appOriginOverride);
+      return result.normalized ?? val;
+    });
+}
 
 const optionalFutureIsoDate = z
   .union([z.string().datetime({ offset: true }), z.string().datetime(), z.null()])
@@ -108,39 +118,46 @@ const optionalFutureIsoDate = z
     { message: "Expiration date must be in the future." },
   );
 
-export const createLinkSchema = z.object({
-  originalUrl: safeUrlSchema,
-  title: z
-    .string()
-    .trim()
-    .max(120, "Title must be 120 characters or fewer.")
-    .nullable()
-    .optional()
-    .transform((v) => (v && v.length > 0 ? v : null)),
-  category: z.enum(LINK_CATEGORIES).nullable().optional(),
-  expiresAt: optionalFutureIsoDate,
-});
-
-// On PATCH, expiresAt can be omitted (unchanged), null (clear -> permanent), or a future ISO timestamp.
-export const updateLinkSchema = z
-  .object({
-    originalUrl: safeUrlSchema.optional(),
+export function createLinkSchemaForOrigin(appOriginOverride?: string) {
+  return z.object({
+    originalUrl: buildSafeUrlSchema(appOriginOverride),
     title: z
       .string()
       .trim()
       .max(120, "Title must be 120 characters or fewer.")
       .nullable()
       .optional()
-      .transform((v) => {
-        if (v === undefined) return undefined;
-        return v && v.length > 0 ? v : null;
-      }),
+      .transform((v) => (v && v.length > 0 ? v : null)),
     category: z.enum(LINK_CATEGORIES).nullable().optional(),
     expiresAt: optionalFutureIsoDate,
-  })
-  .refine((data) => Object.values(data).some((v) => v !== undefined), {
-    message: "Provide at least one field to update.",
   });
+}
+
+// On PATCH, expiresAt can be omitted (unchanged), null (clear -> permanent), or a future ISO timestamp.
+export function updateLinkSchemaForOrigin(appOriginOverride?: string) {
+  return z
+    .object({
+      originalUrl: buildSafeUrlSchema(appOriginOverride).optional(),
+      title: z
+        .string()
+        .trim()
+        .max(120, "Title must be 120 characters or fewer.")
+        .nullable()
+        .optional()
+        .transform((v) => {
+          if (v === undefined) return undefined;
+          return v && v.length > 0 ? v : null;
+        }),
+      category: z.enum(LINK_CATEGORIES).nullable().optional(),
+      expiresAt: optionalFutureIsoDate,
+    })
+    .refine((data) => Object.values(data).some((v) => v !== undefined), {
+      message: "Provide at least one field to update.",
+    });
+}
+
+export const createLinkSchema = createLinkSchemaForOrigin();
+export const updateLinkSchema = updateLinkSchemaForOrigin();
 
 export const linkQuerySchema = z.object({
   search: z.string().trim().max(200).optional().default(""),

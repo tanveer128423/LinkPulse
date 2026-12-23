@@ -7,28 +7,48 @@ interface LogPayload {
   meta?: Record<string, unknown>;
 }
 
+// All keys MUST be lowercase because lookups use key.toLowerCase()
 const SENSITIVE_KEYS = new Set([
   "password",
-  "passwordHash",
+  "passwordhash",
   "token",
   "cookie",
+  "set-cookie",
   "authorization",
   "secret",
+  "apikey",
+  "api_key",
+  "geminikey",
+  "auth_secret",
 ]);
 
-function sanitizeMeta(meta?: Record<string, unknown>): Record<string, unknown> | undefined {
-  if (!meta) return undefined;
-  const clean: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(meta)) {
-    if (SENSITIVE_KEYS.has(key.toLowerCase())) {
-      clean[key] = "[REDACTED]";
-    } else if (value instanceof Error) {
-      clean[key] = { name: value.name, message: value.message };
-    } else {
-      clean[key] = value;
-    }
+function sanitizeValue(value: unknown, depth = 0): unknown {
+  if (depth > 4) return "[MAX_DEPTH]";
+  if (value instanceof Error) {
+    return { name: value.name, message: value.message };
   }
-  return clean;
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeValue(item, depth + 1));
+  }
+  if (value && typeof value === "object") {
+    const clean: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (SENSITIVE_KEYS.has(k.toLowerCase())) {
+        clean[k] = "[REDACTED]";
+      } else {
+        clean[k] = sanitizeValue(v, depth + 1);
+      }
+    }
+    return clean;
+  }
+  return value;
+}
+
+export function sanitizeMeta(
+  meta?: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  if (!meta) return undefined;
+  return sanitizeValue(meta, 0) as Record<string, unknown>;
 }
 
 function writeLog(level: LogLevel, payload: LogPayload) {

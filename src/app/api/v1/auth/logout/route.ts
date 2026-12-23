@@ -1,9 +1,16 @@
-import { createRequestId, jsonOk } from "@/lib/api-response";
+import { NextRequest } from "next/server";
+import { createRequestId, handleApiError, jsonOk } from "@/lib/api-response";
 import { clearSessionCookie } from "@/lib/auth";
+import { assertSameOrigin } from "@/lib/csrf";
 
-export async function POST() {
+export async function POST(request: NextRequest) {
   const requestId = createRequestId();
-  const res = jsonOk({ ok: true }, 200, requestId);
-  clearSessionCookie(res);
-  return res;
+  try {
+    assertSameOrigin(request);
+    const res = jsonOk({ ok: true }, 200, requestId);
+    clearSessionCookie(res);
+    return res;
+  } catch (error) {
+    return handleApiError(error, "AuthLogout", requestId);
+  }
 }

@@ -78,24 +78,8 @@ export function OverviewCards({
       {cards.map((card) => {
         const Icon = card.icon;
         const interactive = Boolean(card.onClick);
-        return (
-          <div
-            key={card.label}
-            onClick={card.onClick}
-            role={interactive ? "button" : undefined}
-            tabIndex={interactive ? 0 : undefined}
-            onKeyDown={(e) => {
-              if (interactive && (e.key === "Enter" || e.key === " ")) {
-                e.preventDefault();
-                card.onClick?.();
-              }
-            }}
-            className={`rounded-xl border border-slate-200 bg-white p-5 transition-all ${
-              interactive
-                ? "cursor-pointer hover:border-slate-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                : ""
-            }`}
-          >
+        const content = (
+          <>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-slate-500">{card.label}</p>
@@ -112,6 +96,28 @@ export function OverviewCards({
               </span>
             </div>
             <p className="mt-3 text-xs text-slate-500">{card.hint}</p>
+          </>
+        );
+
+        if (interactive) {
+          return (
+            <button
+              key={card.label}
+              type="button"
+              onClick={card.onClick}
+              className="w-full cursor-pointer rounded-xl border border-slate-200 bg-white p-5 text-left transition-all hover:border-slate-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            >
+              {content}
+            </button>
+          );
+        }
+
+        return (
+          <div
+            key={card.label}
+            className="rounded-xl border border-slate-200 bg-white p-5 text-left"
+          >
+            {content}
           </div>
         );
       })}

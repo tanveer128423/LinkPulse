@@ -93,6 +93,11 @@ export function LinkDrawer({ open, editingLink, onClose }: LinkDrawerProps) {
     }
 
     const expiresIso = localDateTimeInputToIso(expiresAtInput);
+    if (expiresAtInput.trim() && !expiresIso) {
+      setFormError("Enter a valid expiration date and time, or clear the field.");
+      return;
+    }
+
     const originalExpiryUnchanged =
       editingLink &&
       expiresAtInput === toLocalDateTimeInput(editingLink.expiresAt);

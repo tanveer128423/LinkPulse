@@ -65,6 +65,9 @@ export function AuthForm({ mode }: AuthFormProps) {
     }
   }
 
+  const showDemoHint =
+    !isRegister && process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+
   function fillDemoAccount() {
     setEmail("demo@linkpulse.app");
     setPassword("DemoPass123!");
@@ -162,7 +165,7 @@ export function AuthForm({ mode }: AuthFormProps) {
             </Button>
           </form>
 
-          {!isRegister ? (
+          {showDemoHint ? (
             <div className="mt-5 rounded-xl border border-indigo-100 bg-indigo-50/70 p-3 text-xs text-slate-600">
               <div className="flex items-center justify-between gap-2">
                 <div>

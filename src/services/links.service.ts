@@ -13,6 +13,23 @@ import type {
 
 const MAX_CODE_COLLISION_RETRIES = 5;
 
+function isShortCodeUniqueCollision(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("code" in error)) {
+    return false;
+  }
+  const prismaErr = error as { code?: unknown; meta?: { target?: unknown } };
+  if (prismaErr.code !== "P2002") return false;
+
+  const target = prismaErr.meta?.target;
+  if (Array.isArray(target)) {
+    return target.some((col) => String(col).includes("short_code") || String(col).includes("shortCode"));
+  }
+  if (typeof target === "string") {
+    return target.includes("short_code") || target.includes("shortCode");
+  }
+  return false;
+}
+
 export function toLinkDto(
   link: ShortLink,
   now: Date = new Date(),
@@ -63,13 +80,7 @@ export async function createShortLink(
       });
       return toLinkDto(created, new Date(), originOverride);
     } catch (error) {
-      const isUniqueCollision =
-        typeof error === "object" &&
-        error !== null &&
-        "code" in error &&
-        (error as { code: unknown }).code === "P2002";
-
-      if (isUniqueCollision && attempt < MAX_CODE_COLLISION_RETRIES) {
+      if (isShortCodeUniqueCollision(error) && attempt < MAX_CODE_COLLISION_RETRIES) {
         continue;
       }
       throw error;
@@ -194,16 +205,7 @@ export async function updateUserLink(
   },
   originOverride?: string,
 ): Promise<LinkDto> {
-  const existing = await prisma.shortLink.findFirst({
-    where: { id: linkId, userId },
-    select: { id: true },
-  });
-
-  if (!existing) {
-    throw new AppError(404, "Link not found.", "NOT_FOUND");
-  }
-
-  const data: Prisma.ShortLinkUpdateInput = {};
+  const data: Prisma.ShortLinkUpdateManyMutationInput = {};
   if (input.originalUrl !== undefined) data.originalUrl = input.originalUrl;
   if (input.title !== undefined) data.title = input.title;
   if (input.category !== undefined) {
@@ -214,10 +216,25 @@ export async function updateUserLink(
     data.expiresAt = input.expiresAt === null ? null : new Date(input.expiresAt);
   }
 
-  const updated = await prisma.shortLink.update({
-    where: { id: linkId },
-    data,
+  // Scope tenant ownership directly inside the UPDATE predicate (no TOCTOU check-then-act)
+  const updated = await prisma.$transaction(async (tx) => {
+    const result = await tx.shortLink.updateMany({
+      where: { id: linkId, userId },
+      data,
+    });
+
+    if (result.count === 0) {
+      return null;
+    }
+
+    return tx.shortLink.findFirst({
+      where: { id: linkId, userId },
+    });
   });
+
+  if (!updated) {
+    throw new AppError(404, "Link not found.", "NOT_FOUND");
+  }
 
   return toLinkDto(updated, new Date(), originOverride);
 }
@@ -233,26 +250,39 @@ export async function deleteUserLink(userId: string, linkId: string): Promise<vo
 }
 
 export async function getUserOverview(userId: string): Promise<OverviewStats> {
-  const now = new Date();
-  const inSevenDays = new Date(now.getTime() + SEVEN_DAYS_MS);
+  // Single MVCC-consistent SQL aggregation using database NOW() to avoid clock skew & snapshot drift
+  const rows = await prisma.$queryRaw<
+    Array<{
+      total_urls: bigint;
+      expired_urls: bigint;
+      expiring_soon: bigint;
+      total_visits: bigint;
+    }>
+  >`
+    SELECT
+      COUNT(*)::bigint AS total_urls,
+      COUNT(*) FILTER (WHERE expires_at IS NOT NULL AND expires_at <= NOW())::bigint AS expired_urls,
+      COUNT(*) FILTER (
+        WHERE expires_at IS NOT NULL
+          AND expires_at > NOW()
+          AND expires_at <= NOW() + INTERVAL '7 days'
+      )::bigint AS expiring_soon,
+      COALESCE(SUM(visit_count), 0)::bigint AS total_visits
+    FROM short_links
+    WHERE user_id = ${userId}::uuid
+  `;
 
-  const [totalUrls, expiredUrls, expiringWithin7Days, visitAgg] = await Promise.all([
-    prisma.shortLink.count({ where: { userId } }),
-    prisma.shortLink.count({ where: { userId, expiresAt: { lte: now } } }),
-    prisma.shortLink.count({
-      where: { userId, expiresAt: { gt: now, lte: inSevenDays } },
-    }),
-    prisma.shortLink.aggregate({
-      where: { userId },
-      _sum: { visitCount: true },
-    }),
-  ]);
+  const row = rows[0];
+  const totalUrls = Number(row?.total_urls ?? 0n);
+  const expiredUrls = Number(row?.expired_urls ?? 0n);
+  const expiringWithin7Days = Number(row?.expiring_soon ?? 0n);
+  const totalVisits = Number(row?.total_visits ?? 0n);
 
   return {
     totalUrls,
     activeUrls: Math.max(0, totalUrls - expiredUrls),
     expiredUrls,
     expiringWithin7Days,
-    totalVisits: visitAgg._sum.visitCount ?? 0,
+    totalVisits,
   };
 }

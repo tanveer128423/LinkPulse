@@ -3,25 +3,19 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { AppError } from "./api-response";
+import {
+  getSessionSecretBytes,
+  SESSION_COOKIE_NAME,
+  SESSION_TTL_SECONDS,
+  shouldUseSecureCookie,
+} from "./session-config";
 
-export const SESSION_COOKIE_NAME = "lp_session";
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+export { SESSION_COOKIE_NAME };
 
 export interface SessionPayload {
   userId: string;
   email: string;
   name: string | null;
-}
-
-function getSecretKey(): Uint8Array {
-  const secret = process.env.AUTH_SECRET;
-  if (secret && secret.length >= 16) {
-    return new TextEncoder().encode(secret);
-  }
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("AUTH_SECRET environment variable must be set (min 16 characters) in production.");
-  }
-  return new TextEncoder().encode("dev-only-insecure-secret-change-in-production");
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -41,12 +35,12 @@ export async function signSessionToken(payload: SessionPayload): Promise<string>
     .setSubject(payload.userId)
     .setIssuedAt()
     .setExpirationTime(`${SESSION_TTL_SECONDS}s`)
-    .sign(getSecretKey());
+    .sign(getSessionSecretBytes());
 }
 
 export async function verifySessionToken(token: string): Promise<SessionPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, getSecretKey(), {
+    const { payload } = await jwtVerify(token, getSessionSecretBytes(), {
       algorithms: ["HS256"],
     });
     if (!payload.sub || typeof payload.email !== "string") {
@@ -63,14 +57,10 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
 }
 
 export function attachSessionCookie(res: NextResponse, token: string): void {
-  const isProdHttps =
-    process.env.NODE_ENV === "production" &&
-    !process.env.NEXT_PUBLIC_APP_URL?.startsWith("http://localhost");
-
   res.cookies.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: isProdHttps,
+    secure: shouldUseSecureCookie(),
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
   });
@@ -80,6 +70,7 @@ export function clearSessionCookie(res: NextResponse): void {
   res.cookies.set(SESSION_COOKIE_NAME, "", {
     httpOnly: true,
     sameSite: "lax",
+    secure: shouldUseSecureCookie(),
     path: "/",
     maxAge: 0,
   });

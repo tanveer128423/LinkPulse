@@ -58,7 +58,7 @@ Browser / External Visitor
 | **Duplicate Original URLs** | Permitted | Marketing teams often shorten the same landing page multiple times to attribute different channels or expirations separately. |
 | **Deterministic Insights First** | SQL/stats engine (+ optional Gemini narration fallback) | Instant, accurate, zero hallucinations, and works with zero external API keys. |
 | **IDOR Protection** | All link queries scoped by `userId`; returns `404` for missing or unowned IDs | Prevents unauthorized access and avoids leaking whether another user's UUID exists. |
-| **In-Memory Rate Limiter** | Per-IP/user limiter on auth & link creation | Zero extra infra for single-instance MVP. Swap for Redis/Upstash in multi-instance production. |
+| **In-Memory Rate Limiter** | Per-IP/user limiter on auth & link creation with hard eviction cap | Zero extra infra for single-instance MVP/local dev. Serverless/multi-instance production should swap this for Redis/Upstash Ratelimit. |
 
 ### Scaling Path (Inspired by Dub.co Architecture)
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Navbar } from "@/components/layout/navbar";
 import { DeleteLinkDialog } from "@/components/dashboard/delete-link-dialog";
@@ -111,9 +111,13 @@ export function DashboardClient({ initialUser }: { initialUser: AuthUser }) {
     router,
   ]);
 
-  // Reset to page 1 when debounced search changes
+  // Reset to page 1 only when the debounced search query actually changes (preserves ?page=2 on refresh)
+  const prevSearchRef = useRef(debouncedSearch);
   useEffect(() => {
-    setFilters((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
+    if (prevSearchRef.current !== debouncedSearch) {
+      prevSearchRef.current = debouncedSearch;
+      setFilters((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
+    }
   }, [debouncedSearch]);
 
   const updateFilters = useCallback((patch: Partial<LinkQueryFilters>) => {

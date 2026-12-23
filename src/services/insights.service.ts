@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { formatNumber, SEVEN_DAYS_MS } from "@/lib/formatters";
+import { formatNumber } from "@/lib/formatters";
 import { logger } from "@/lib/logger";
 import type { InsightItem, InsightsResponse } from "@/types";
 
@@ -51,7 +51,7 @@ export function buildInsightItems(input: RawInsightsInput): InsightItem[] {
       metric: `${sharePercent}%`,
       title: `Top ${linkLabel} drove this week's traffic`,
       message: `${sharePercent}% of your ${formatNumber(input.weeklyTotalClicks)} visits in the last 7 days came from ${linkLabel}.`,
-      actionLabel: "Sort by visits",
+      actionLabel: "View all-time top",
       actionQuery: { sortBy: "visitCount", sortOrder: "desc", status: "all" },
     });
   } else {
@@ -185,51 +185,71 @@ async function generateOptionalAiSummary(items: InsightItem[]): Promise<string |
 }
 
 export async function getUserInsights(userId: string): Promise<InsightsResponse> {
-  const now = new Date();
-  const sevenDaysAgo = new Date(now.getTime() - SEVEN_DAYS_MS);
-  const inSevenDays = new Date(now.getTime() + SEVEN_DAYS_MS);
+  const [linkStatsRows, topLink, weeklyRows] = await Promise.all([
+    prisma.$queryRaw<
+      Array<{ total_urls: bigint; never_opened: bigint; expiring_soon: bigint }>
+    >`
+      SELECT
+        COUNT(*)::bigint AS total_urls,
+        COUNT(*) FILTER (WHERE visit_count = 0)::bigint AS never_opened,
+        COUNT(*) FILTER (
+          WHERE expires_at IS NOT NULL
+            AND expires_at > NOW()
+            AND expires_at <= NOW() + INTERVAL '7 days'
+        )::bigint AS expiring_soon
+      FROM short_links
+      WHERE user_id = ${userId}::uuid
+    `,
+    prisma.shortLink.findFirst({
+      where: { userId },
+      orderBy: [{ visitCount: "desc" }, { createdAt: "desc" }],
+      select: { title: true, shortCode: true, visitCount: true },
+    }),
+    // Aggregate inside PostgreSQL (bounded result of 1 row instead of loading every linkId into memory)
+    prisma.$queryRaw<
+      Array<{ total_clicks: bigint; top_three_clicks: bigint; top_three_count: bigint }>
+    >`
+      WITH weekly_by_link AS (
+        SELECT ce.link_id, COUNT(*)::bigint AS clicks
+        FROM click_events ce
+        INNER JOIN short_links sl ON sl.id = ce.link_id
+        WHERE sl.user_id = ${userId}::uuid
+          AND ce.visited_at >= NOW() - INTERVAL '7 days'
+        GROUP BY ce.link_id
+      ),
+      top_three AS (
+        SELECT clicks
+        FROM weekly_by_link
+        ORDER BY clicks DESC
+        LIMIT 3
+      )
+      SELECT
+        COALESCE((SELECT SUM(clicks) FROM weekly_by_link), 0)::bigint AS total_clicks,
+        COALESCE((SELECT SUM(clicks) FROM top_three), 0)::bigint AS top_three_clicks,
+        (SELECT COUNT(*) FROM top_three)::bigint AS top_three_count
+    `,
+  ]);
 
-  const [totalUrls, neverOpenedCount, expiringWithin7Days, topLink, weeklyGroups] =
-    await Promise.all([
-      prisma.shortLink.count({ where: { userId } }),
-      prisma.shortLink.count({ where: { userId, visitCount: 0 } }),
-      prisma.shortLink.count({
-        where: { userId, expiresAt: { gt: now, lte: inSevenDays } },
-      }),
-      prisma.shortLink.findFirst({
-        where: { userId },
-        orderBy: [{ visitCount: "desc" }, { createdAt: "desc" }],
-        select: { title: true, shortCode: true, visitCount: true },
-      }),
-      prisma.clickEvent.groupBy({
-        by: ["linkId"],
-        where: {
-          visitedAt: { gte: sevenDaysAgo },
-          link: { userId },
-        },
-        _count: { id: true },
-        orderBy: { _count: { id: "desc" } },
-      }),
-    ]);
-
-  const weeklyTotalClicks = weeklyGroups.reduce((sum, group) => sum + group._count.id, 0);
-  const topThree = weeklyGroups.slice(0, 3);
-  const topThreeWeeklyClicks = topThree.reduce((sum, group) => sum + group._count.id, 0);
+  const linkStats = linkStatsRows[0];
+  const weekly = weeklyRows[0];
 
   const items = buildInsightItems({
-    totalUrls,
-    neverOpenedCount,
-    expiringWithin7Days,
+    totalUrls: Number(linkStats?.total_urls ?? 0n),
+    neverOpenedCount: Number(linkStats?.never_opened ?? 0n),
+    expiringWithin7Days: Number(linkStats?.expiring_soon ?? 0n),
     topLink,
-    weeklyTotalClicks,
-    topThreeWeeklyClicks,
-    topThreeWeeklyLinkCount: topThree.length,
+    weeklyTotalClicks: Number(weekly?.total_clicks ?? 0n),
+    topThreeWeeklyClicks: Number(weekly?.top_three_clicks ?? 0n),
+    topThreeWeeklyLinkCount: Number(weekly?.top_three_count ?? 0n),
   });
 
-  const summary = totalUrls > 0 ? await generateOptionalAiSummary(items) : null;
+  const summary =
+    Number(linkStats?.total_urls ?? 0n) > 0
+      ? await generateOptionalAiSummary(items)
+      : null;
 
   return {
-    generatedAt: now.toISOString(),
+    generatedAt: new Date().toISOString(),
     source: summary ? "analytics+ai" : "analytics",
     summary,
     items,

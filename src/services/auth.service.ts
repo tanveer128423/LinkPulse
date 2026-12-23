@@ -3,6 +3,9 @@ import { AppError } from "@/lib/api-response";
 import { hashPassword, signSessionToken, verifyPassword } from "@/lib/auth";
 import type { AuthUser } from "@/types";
 
+// Precomputed valid bcrypt hash (cost 10) for constant-time comparison when user does not exist.
+const DUMMY_PASSWORD_HASH = "$2b$10$CwTycUXWue0Thq9StjUM0uJ8u1q7oX0s4g2fW0p0S1h3g3v5s7h8e";
+
 function toAuthUser(user: {
   id: string;
   email: string;
@@ -17,35 +20,43 @@ function toAuthUser(user: {
   };
 }
 
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code: unknown }).code === "P2002"
+  );
+}
+
 export async function registerUser(input: {
   email: string;
   password: string;
   name: string | null;
 }): Promise<{ user: AuthUser; token: string }> {
-  const existing = await prisma.user.findUnique({
-    where: { email: input.email },
-    select: { id: true },
-  });
-
-  if (existing) {
-    throw new AppError(409, "An account with this email already exists.", "EMAIL_IN_USE");
-  }
-
   const passwordHash = await hashPassword(input.password);
 
-  const user = await prisma.user.create({
-    data: {
-      email: input.email,
-      passwordHash,
-      name: input.name,
-    },
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      createdAt: true,
-    },
-  });
+  let user: { id: string; email: string; name: string | null; createdAt: Date };
+  try {
+    user = await prisma.user.create({
+      data: {
+        email: input.email,
+        passwordHash,
+        name: input.name,
+      },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        createdAt: true,
+      },
+    });
+  } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      throw new AppError(409, "An account with this email already exists.", "EMAIL_IN_USE");
+    }
+    throw error;
+  }
 
   const token = await signSessionToken({
     userId: user.id,
@@ -71,13 +82,11 @@ export async function loginUser(input: {
     },
   });
 
-  // Always return the same error message to prevent account enumeration
-  if (!user) {
-    throw new AppError(401, "Invalid email or password.", "INVALID_CREDENTIALS");
-  }
+  // Always run bcrypt verification to equalize response latency and prevent email enumeration
+  const hashToCheck = user?.passwordHash ?? DUMMY_PASSWORD_HASH;
+  const valid = await verifyPassword(input.password, hashToCheck);
 
-  const valid = await verifyPassword(input.password, user.passwordHash);
-  if (!valid) {
+  if (!user || !valid) {
     throw new AppError(401, "Invalid email or password.", "INVALID_CREDENTIALS");
   }
 

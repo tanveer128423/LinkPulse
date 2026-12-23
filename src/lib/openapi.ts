@@ -11,19 +11,126 @@ export const OPENAPI_SPEC = {
     { name: "Auth", description: "User authentication via HttpOnly JWT cookie" },
     { name: "Links", description: "Shortened URL CRUD, search, filtering, and KPIs" },
     { name: "Insights", description: "Data-backed link analytics summaries" },
-    { name: "Redirect", description: "Public short-link resolution (302 / 404 / 410)" },
     { name: "Health", description: "Operational readiness endpoint" },
   ],
+  components: {
+    securitySchemes: {
+      cookieAuth: {
+        type: "apiKey",
+        in: "cookie",
+        name: "lp_session",
+      },
+    },
+    schemas: {
+      AuthUser: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          email: { type: "string", format: "email" },
+          name: { type: ["string", "null"] },
+          createdAt: { type: "string", format: "date-time" },
+        },
+        required: ["id", "email", "name", "createdAt"],
+      },
+      LinkDto: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          shortCode: { type: "string" },
+          shortUrl: { type: "string", format: "uri" },
+          originalUrl: { type: "string", format: "uri" },
+          title: { type: ["string", "null"] },
+          category: {
+            type: ["string", "null"],
+            enum: ["CAMPAIGN", "DOCUMENTATION", "SOCIAL", "MARKETING", "OTHER", null],
+          },
+          status: { type: "string", enum: ["ACTIVE", "EXPIRED"] },
+          visitCount: { type: "integer", minimum: 0 },
+          lastVisitedAt: { type: ["string", "null"], format: "date-time" },
+          expiresAt: { type: ["string", "null"], format: "date-time" },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+          isExpiringSoon: { type: "boolean" },
+        },
+        required: [
+          "id",
+          "shortCode",
+          "shortUrl",
+          "originalUrl",
+          "status",
+          "visitCount",
+          "createdAt",
+          "updatedAt",
+          "isExpiringSoon",
+        ],
+      },
+      OverviewStats: {
+        type: "object",
+        properties: {
+          totalUrls: { type: "integer" },
+          activeUrls: { type: "integer" },
+          expiredUrls: { type: "integer" },
+          expiringWithin7Days: { type: "integer" },
+          totalVisits: { type: "integer" },
+        },
+        required: [
+          "totalUrls",
+          "activeUrls",
+          "expiredUrls",
+          "expiringWithin7Days",
+          "totalVisits",
+        ],
+      },
+      ErrorResponse: {
+        type: "object",
+        properties: {
+          error: { type: "string" },
+          code: { type: "string" },
+          details: { type: "array", items: { type: "string" } },
+          requestId: { type: "string" },
+          timestamp: { type: "string", format: "date-time" },
+        },
+        required: ["error", "requestId", "timestamp"],
+      },
+    },
+  },
   paths: {
     "/auth/register": {
       post: {
         tags: ["Auth"],
         summary: "Register a new user account",
-        requestBody: "application/json: { email, password (min 8), name? }",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["email", "password"],
+                properties: {
+                  email: { type: "string", format: "email" },
+                  password: { type: "string", minLength: 8, maxLength: 72 },
+                  name: { type: "string", maxLength: 100 },
+                },
+              },
+            },
+          },
+        },
         responses: {
-          "201": "Created user + HttpOnly cookie",
-          "400": "Validation error",
-          "409": "Email in use",
+          "201": {
+            description: "Created user and set HttpOnly session cookie",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: { user: { $ref: "#/components/schemas/AuthUser" } },
+                },
+              },
+            },
+          },
+          "400": { description: "Validation error" },
+          "403": { description: "CSRF / origin rejected" },
+          "409": { description: "Email already in use" },
+          "429": { description: "Rate limit exceeded" },
         },
       },
     },
@@ -31,11 +138,35 @@ export const OPENAPI_SPEC = {
       post: {
         tags: ["Auth"],
         summary: "Sign in with email and password",
-        requestBody: "application/json: { email, password }",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["email", "password"],
+                properties: {
+                  email: { type: "string", format: "email" },
+                  password: { type: "string" },
+                },
+              },
+            },
+          },
+        },
         responses: {
-          "200": "Authenticated user + HttpOnly cookie",
-          "401": "Invalid credentials",
-          "429": "Rate limited",
+          "200": {
+            description: "Authenticated user and set HttpOnly session cookie",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: { user: { $ref: "#/components/schemas/AuthUser" } },
+                },
+              },
+            },
+          },
+          "401": { description: "Invalid email or password" },
+          "429": { description: "Rate limit exceeded" },
         },
       },
     },
@@ -43,51 +174,101 @@ export const OPENAPI_SPEC = {
       post: {
         tags: ["Auth"],
         summary: "Clear session cookie",
-        responses: { "200": "{ ok: true }" },
+        responses: {
+          "200": { description: "Signed out successfully" },
+          "403": { description: "CSRF / origin rejected" },
+        },
       },
     },
     "/auth/me": {
       get: {
         tags: ["Auth"],
         summary: "Fetch current authenticated user profile",
-        responses: { "200": "{ user }", "401": "Unauthorized" },
+        security: [{ cookieAuth: [] }],
+        responses: {
+          "200": {
+            description: "Current user profile",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: { user: { $ref: "#/components/schemas/AuthUser" } },
+                },
+              },
+            },
+          },
+          "401": { description: "Unauthorized" },
+        },
       },
     },
     "/links": {
       get: {
         tags: ["Links"],
         summary: "List links with search, filters, sorting, and pagination",
+        security: [{ cookieAuth: [] }],
         parameters: [
-          "search",
-          "status (all|active|expired)",
-          "expiringSoon",
-          "neverOpened",
-          "category",
-          "sortBy",
-          "sortOrder",
-          "page",
-          "limit (1-100)",
+          { name: "search", in: "query", schema: { type: "string", maxLength: 200 } },
+          { name: "status", in: "query", schema: { type: "string", enum: ["all", "active", "expired"] } },
+          { name: "expiringSoon", in: "query", schema: { type: "boolean" } },
+          { name: "neverOpened", in: "query", schema: { type: "boolean" } },
+          { name: "category", in: "query", schema: { type: "string" } },
+          { name: "sortBy", in: "query", schema: { type: "string", enum: ["createdAt", "visitCount", "expiresAt"] } },
+          { name: "sortOrder", in: "query", schema: { type: "string", enum: ["asc", "desc"] } },
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } },
         ],
-        responses: { "200": "{ data: LinkDto[], meta }", "401": "Unauthorized" },
+        responses: {
+          "200": { description: "Paginated list of LinkDto items with meta" },
+          "401": { description: "Unauthorized" },
+        },
       },
       post: {
         tags: ["Links"],
         summary: "Create a shortened URL",
-        requestBody: "application/json: { originalUrl, title?, category?, expiresAt? }",
+        security: [{ cookieAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["originalUrl"],
+                properties: {
+                  originalUrl: { type: "string", format: "uri" },
+                  title: { type: ["string", "null"], maxLength: 120 },
+                  category: { type: ["string", "null"] },
+                  expiresAt: { type: ["string", "null"], format: "date-time" },
+                },
+              },
+            },
+          },
+        },
         responses: {
-          "201": "LinkDto",
-          "400": "Invalid URL or past expiration",
-          "401": "Unauthorized",
+          "201": {
+            description: "Created LinkDto",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/LinkDto" } },
+            },
+          },
+          "400": { description: "Invalid URL or past expiration" },
+          "401": { description: "Unauthorized" },
+          "429": { description: "Rate limit exceeded" },
         },
       },
     },
     "/links/overview": {
       get: {
         tags: ["Links"],
-        summary: "Aggregate dashboard KPI counters",
+        summary: "Aggregate dashboard KPI counters in a single atomic SQL snapshot",
+        security: [{ cookieAuth: [] }],
         responses: {
-          "200": "{ totalUrls, activeUrls, expiredUrls, expiringWithin7Days, totalVisits }",
-          "401": "Unauthorized",
+          "200": {
+            description: "Overview KPI stats",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/OverviewStats" } },
+            },
+          },
+          "401": { description: "Unauthorized" },
         },
       },
     },
@@ -95,18 +276,55 @@ export const OPENAPI_SPEC = {
       get: {
         tags: ["Links"],
         summary: "Get a single link owned by current user",
-        responses: { "200": "LinkDto", "400": "Invalid UUID", "404": "Not found" },
+        security: [{ cookieAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        responses: {
+          "200": {
+            description: "LinkDto",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/LinkDto" } },
+            },
+          },
+          "400": { description: "Invalid UUID" },
+          "404": { description: "Link not found" },
+        },
       },
       patch: {
         tags: ["Links"],
         summary: "Update destination URL, title, category, or expiration (pass null to clear)",
-        requestBody: "application/json: Partial<{ originalUrl, title, category, expiresAt | null }>",
-        responses: { "200": "Updated LinkDto", "400": "Validation error", "404": "Not found" },
+        security: [{ cookieAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  originalUrl: { type: "string", format: "uri" },
+                  title: { type: ["string", "null"], maxLength: 120 },
+                  category: { type: ["string", "null"] },
+                  expiresAt: { type: ["string", "null"], format: "date-time" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Updated LinkDto" },
+          "400": { description: "Validation error" },
+          "404": { description: "Link not found" },
+        },
       },
       delete: {
         tags: ["Links"],
         summary: "Delete a link and cascade its visit history",
-        responses: { "200": "{ ok: true, id }", "404": "Not found" },
+        security: [{ cookieAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        responses: {
+          "200": { description: "Deleted link confirmation" },
+          "404": { description: "Link not found" },
+        },
       },
     },
     "/insights": {
@@ -114,7 +332,11 @@ export const OPENAPI_SPEC = {
         tags: ["Insights"],
         summary:
           "Compute data-backed insights (weekly concentration, expiring soon, top link, unused %)",
-        responses: { "200": "InsightsResponse", "401": "Unauthorized" },
+        security: [{ cookieAuth: [] }],
+        responses: {
+          "200": { description: "InsightsResponse" },
+          "401": { description: "Unauthorized" },
+        },
       },
     },
     "/health": {
@@ -122,10 +344,10 @@ export const OPENAPI_SPEC = {
         tags: ["Health"],
         summary: "Check API and PostgreSQL database connectivity",
         responses: {
-          "200": "{ status: 'ok', database: 'connected' }",
-          "503": "Database unreachable",
+          "200": { description: "Service and database healthy" },
+          "503": { description: "Database unreachable" },
         },
       },
     },
   },
-};
+} as const;

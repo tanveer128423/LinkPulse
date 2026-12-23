@@ -6,18 +6,31 @@ interface RouteContext {
   params: Promise<{ shortCode: string }>;
 }
 
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function renderStatusPage(options: {
   status: number;
   badge: string;
   title: string;
   description: string;
 }): NextResponse {
+  const safeBadge = escapeHtml(options.badge);
+  const safeTitle = escapeHtml(options.title);
+  const safeDescription = escapeHtml(options.description);
+
   const html = `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${options.title} · LinkPulse</title>
+    <title>${safeTitle} · LinkPulse</title>
     <style>
       body {
         margin: 0;
@@ -80,9 +93,9 @@ function renderStatusPage(options: {
   </head>
   <body>
     <main class="card">
-      <div class="badge">${options.badge}</div>
-      <h1>${options.title}</h1>
-      <p>${options.description}</p>
+      <div class="badge">${safeBadge}</div>
+      <h1>${safeTitle}</h1>
+      <p>${safeDescription}</p>
       <a href="/dashboard">Go to LinkPulse</a>
     </main>
   </body>

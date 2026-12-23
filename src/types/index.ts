@@ -11,7 +11,7 @@ export interface AuthUser {
   id: string;
   email: string;
   name: string | null;
-  createdAt: string;
+  createdAt?: string;
 }
 
 export interface LinkDto {
