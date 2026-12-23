@@ -5,9 +5,9 @@ import { OPENAPI_SPEC } from "@/lib/openapi";
 
 export const dynamic = "force-dynamic";
 
-const METHOD_TONE: Record<string, "emerald" | "indigo" | "amber" | "rose"> = {
+const METHOD_TONE: Record<string, "emerald" | "teal" | "amber" | "rose"> = {
   GET: "emerald",
-  POST: "indigo",
+  POST: "teal",
   PATCH: "amber",
   DELETE: "rose",
 };
@@ -41,7 +41,7 @@ export default async function ApiDocsPage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-[#fafafa]">
       <Navbar
         user={
           session
@@ -54,42 +54,40 @@ export default async function ApiDocsPage() {
         }
       />
 
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6 lg:px-8 animate-content-enter">
+        <div className="flex flex-wrap items-baseline justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-              API Reference
+            <h1 className="text-[24px] font-medium tracking-[-0.015em] text-[#171717]">
+              API reference
             </h1>
-            <p className="mt-1 text-sm text-slate-500">{OPENAPI_SPEC.info.description}</p>
+            <p className="mt-1 text-sm text-[#525252]">{OPENAPI_SPEC.info.description}</p>
           </div>
           <a
             href="/api/v1/openapi"
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs font-medium text-indigo-700 shadow-sm hover:bg-slate-50"
+            className="rounded-lg border border-black/10 bg-white px-3 py-1.5 font-mono text-xs font-medium text-[#0f766e] hover:bg-[#fafafa]"
           >
-            View OpenAPI 3.1 JSON →
+            OpenAPI 3.1 JSON
           </a>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h2 className="text-sm font-semibold text-slate-900">Public Redirect Endpoint</h2>
-          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
+        <div className="rounded-2xl border border-black/8 bg-white p-5">
+          <h2 className="text-sm font-medium text-[#171717]">Public redirect</h2>
+          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-black/8 bg-[#fafafa] px-4 py-3 text-sm">
             <Badge tone="emerald">GET / HEAD</Badge>
-            <code className="font-mono text-xs font-semibold text-slate-900">
-              /r/:shortCode
-            </code>
-            <span className="text-xs text-slate-500">
-              Returns <code className="font-mono">302 Found</code> with{" "}
-              <code className="font-mono">Cache-Control: no-store</code>, atomically guards
-              expiration + increments visits on <code className="font-mono">GET</code> only, and
-              returns <code className="font-mono">404</code> / <code className="font-mono">410</code>{" "}
-              for missing or expired links.
+            <code className="font-mono text-xs font-medium text-[#0f766e]">/r/:shortCode</code>
+            <span className="text-xs text-[#525252]">
+              Returns <code className="font-mono">302</code> with{" "}
+              <code className="font-mono">Cache-Control: no-store</code>, tracks visits on{" "}
+              <code className="font-mono">GET</code> only, and returns{" "}
+              <code className="font-mono">404</code> / <code className="font-mono">410</code> for
+              missing or expired links.
             </span>
           </div>
         </div>
 
-        <div className="space-y-3">
+        <div className="overflow-hidden rounded-2xl border border-black/8 bg-white divide-y divide-black/8">
           {entries.map(({ path, method, spec }) => {
             const bodySchema = spec.requestBody?.content?.["application/json"]?.schema;
             const bodyFields = bodySchema?.properties
@@ -99,25 +97,22 @@ export default async function ApiDocsPage() {
               : null;
 
             return (
-              <div
-                key={`${method}-${path}`}
-                className="rounded-xl border border-slate-200 bg-white p-5"
-              >
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <Badge tone={METHOD_TONE[method] ?? "slate"}>{method}</Badge>
-                  <code className="font-mono text-sm font-semibold text-slate-900">{path}</code>
-                  <span className="ml-auto text-xs font-medium text-slate-400">
+              <div key={`${method}-${path}`} className="p-5">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Badge tone={METHOD_TONE[method] ?? "neutral"}>{method}</Badge>
+                  <code className="font-mono text-[13px] font-medium text-[#171717]">{path}</code>
+                  <span className="ml-auto font-mono text-xs text-[#737373]">
                     {spec.tags.join(", ")}
                   </span>
                 </div>
-                <p className="mt-2 text-sm text-slate-600">{spec.summary}</p>
+                <p className="mt-2 text-[13px] text-[#525252]">{spec.summary}</p>
 
                 {spec.parameters && spec.parameters.length > 0 ? (
-                  <div className="mt-3 flex flex-wrap gap-1.5">
+                  <div className="mt-3 flex flex-wrap gap-2">
                     {spec.parameters.map((param) => (
                       <code
                         key={`${param.in}-${param.name}`}
-                        className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700"
+                        className="rounded-md bg-[#f4f4f5] px-2 py-0.5 font-mono text-[11px] text-[#525252]"
                       >
                         {param.name} ({param.in})
                       </code>
@@ -126,18 +121,18 @@ export default async function ApiDocsPage() {
                 ) : null}
 
                 {bodyFields && bodyFields.length > 0 ? (
-                  <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 font-mono text-xs text-slate-700">
-                    JSON body: {`{ ${bodyFields.join(", ")} }`}
+                  <p className="mt-3 rounded-lg bg-[#fafafa] px-3 py-2 font-mono text-xs text-[#525252] ring-1 ring-inset ring-black/6">
+                    {`{ ${bodyFields.join(", ")} }`}
                   </p>
                 ) : null}
 
-                <div className="mt-3 flex flex-wrap gap-2 text-xs text-slate-500">
+                <div className="mt-3 flex flex-wrap gap-2 text-xs text-[#525252]">
                   {Object.entries(spec.responses).map(([code, resp]) => (
                     <span
                       key={code}
-                      className="rounded-md border border-slate-200 bg-white px-2 py-0.5"
+                      className="rounded-md border border-black/8 bg-white px-2 py-0.5"
                     >
-                      <strong className="font-mono text-slate-800">{code}</strong>:{" "}
+                      <strong className="font-mono font-medium text-[#171717]">{code}</strong>{" "}
                       {resp.description}
                     </span>
                   ))}

@@ -14,6 +14,45 @@ interface AuthFormProps {
   mode: "login" | "register";
 }
 
+const PREVIEW_ROUTES = [
+  {
+    code: "/r/q1Lnch1",
+    label: "Q1 product launch",
+    target: "example.com/campaigns/q1-launch",
+    status: "Active",
+    dot: "bg-[#15803d]",
+    visits: "2,410",
+    expiry: "In 3d",
+  },
+  {
+    code: "/r/apiDocs",
+    label: "Developer quickstart",
+    target: "example.com/docs/quickstart",
+    status: "Active",
+    dot: "bg-[#15803d]",
+    visits: "1,185",
+    expiry: "Never",
+  },
+  {
+    code: "/r/webnr26",
+    label: "Growth webinar signup",
+    target: "example.com/events/webinar-26",
+    status: "Expiring",
+    dot: "bg-[#b45309]",
+    visits: "842",
+    expiry: "In 5d",
+  },
+  {
+    code: "/r/flshSl2",
+    label: "Spring flash sale",
+    target: "example.com/promo/spring-sale",
+    status: "Expired",
+    dot: "bg-[#b91c1c]",
+    visits: "530",
+    expiry: "410 Gone",
+  },
+];
+
 export function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
   const isRegister = mode === "register";
@@ -25,17 +64,26 @@ export function AuthForm({ mode }: AuthFormProps) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const showDemoHint =
+    !isRegister && process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+
+  function fillDemoAccount() {
+    setEmail("demo@linkpulse.app");
+    setPassword("DemoPass123!");
+    setError(null);
+  }
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !password) {
-      setError("Please enter your email and password.");
+      setError("Enter your email and password");
       return;
     }
     if (isRegister && password.length < 8) {
-      setError("Password must be at least 8 characters long.");
+      setError("Password must be at least 8 characters");
       return;
     }
 
@@ -51,62 +99,56 @@ export function AuthForm({ mode }: AuthFormProps) {
         ),
       });
 
-      toast.success(isRegister ? "Account created! Welcome to LinkPulse." : "Welcome back!");
+      toast.success(isRegister ? "Account created" : "Signed in");
       router.push("/dashboard");
       router.refresh();
     } catch (err) {
       if (err instanceof ApiClientError) {
         setError(err.message);
       } else {
-        setError("Unable to connect to the server. Please try again.");
+        setError("Unable to reach the server. Try again in a moment.");
       }
     } finally {
       setSubmitting(false);
     }
   }
 
-  const showDemoHint =
-    !isRegister && process.env.NEXT_PUBLIC_DEMO_MODE === "true";
-
-  function fillDemoAccount() {
-    setEmail("demo@linkpulse.app");
-    setPassword("DemoPass123!");
-    setError(null);
-  }
-
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-md">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
-            <Link2 className="h-5 w-5" strokeWidth={2.4} />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            {isRegister ? "Create your LinkPulse account" : "Sign in to LinkPulse"}
-          </h1>
-          <p className="mt-1.5 text-sm text-slate-500">
-            {isRegister
-              ? "Replace messy link spreadsheets with a clean, trackable workspace."
-              : "Manage, expire, and monitor all your campaign and documentation links."}
-          </p>
+    <div className="grid min-h-screen bg-[#fafafa] lg:grid-cols-12">
+      {/* Left: Auth form on calm paper surface */}
+      <div className="flex flex-col justify-between bg-white px-6 py-8 sm:px-12 lg:col-span-5 lg:border-r lg:border-black/8">
+        <div className="flex items-center gap-2 text-[#171717]">
+          <span className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#0f766e] text-white">
+            <Link2 className="h-4 w-4" strokeWidth={1.75} />
+          </span>
+          <span className="text-[15px] font-semibold tracking-tight">LinkPulse</span>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <div className="mx-auto my-12 w-full max-w-[360px] animate-content-enter">
+          <h1 className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[#171717]">
+            {isRegister ? "Create an account" : "Sign in"}
+          </h1>
+          <p className="mt-2 text-sm text-[#525252]">
+            {isRegister
+              ? "Shorten, expire, and track campaign links from one ledger."
+              : "Manage campaign, documentation, and social links."}
+          </p>
+
+          <form onSubmit={handleSubmit} className="mt-8 space-y-4" noValidate>
             {error ? (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+                className="flex items-start gap-2 rounded-lg border border-[#b91c1c]/20 bg-[#fef2f2] px-3 py-2 text-[13px] text-[#b91c1c]"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
                 <span>{error}</span>
               </div>
             ) : null}
 
             {isRegister ? (
-              <div className="space-y-1.5">
-                <label htmlFor="auth-name" className="block text-sm font-medium text-slate-700">
-                  Name <span className="font-normal text-slate-400">(optional)</span>
+              <div className="space-y-2">
+                <label htmlFor="auth-name" className="block text-[13px] font-medium text-[#171717]">
+                  Name <span className="font-normal text-[#737373]">(optional)</span>
                 </label>
                 <Input
                   id="auth-name"
@@ -119,9 +161,9 @@ export function AuthForm({ mode }: AuthFormProps) {
               </div>
             ) : null}
 
-            <div className="space-y-1.5">
-              <label htmlFor="auth-email" className="block text-sm font-medium text-slate-700">
-                Email address
+            <div className="space-y-2">
+              <label htmlFor="auth-email" className="block text-[13px] font-medium text-[#171717]">
+                Email
               </label>
               <Input
                 id="auth-email"
@@ -134,8 +176,11 @@ export function AuthForm({ mode }: AuthFormProps) {
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="auth-password" className="block text-sm font-medium text-slate-700">
+            <div className="space-y-2">
+              <label
+                htmlFor="auth-password"
+                className="block text-[13px] font-medium text-[#171717]"
+              >
                 Password
               </label>
               <div className="relative">
@@ -143,7 +188,7 @@ export function AuthForm({ mode }: AuthFormProps) {
                   id="auth-password"
                   type={showPassword ? "text" : "password"}
                   autoComplete={isRegister ? "new-password" : "current-password"}
-                  placeholder={isRegister ? "Minimum 8 characters" : "Enter your password"}
+                  placeholder={isRegister ? "8–72 characters" : "Password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pr-10"
@@ -152,45 +197,109 @@ export function AuthForm({ mode }: AuthFormProps) {
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded p-1 text-slate-400 hover:text-slate-600"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded-md p-1 text-[#737373] transition-colors duration-150 hover:text-[#171717]"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" strokeWidth={1.5} />
+                  ) : (
+                    <Eye className="h-4 w-4" strokeWidth={1.5} />
+                  )}
                 </button>
               </div>
             </div>
 
-            <Button type="submit" loading={submitting} className="w-full h-10 mt-2">
-              {isRegister ? "Create account" : "Sign in"}
+            <Button type="submit" loading={submitting} className="mt-2 h-10 w-full">
+              {isRegister ? "Create account" : "Continue"}
             </Button>
           </form>
 
           {showDemoHint ? (
-            <div className="mt-5 rounded-xl border border-indigo-100 bg-indigo-50/70 p-3 text-xs text-slate-600">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <span className="font-semibold text-indigo-900">Demo credentials:</span>{" "}
-                  <span className="font-mono text-indigo-800">demo@linkpulse.app</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={fillDemoAccount}
-                  className="shrink-0 cursor-pointer font-semibold text-indigo-600 hover:text-indigo-800"
-                >
-                  Autofill
-                </button>
-              </div>
+            <div className="mt-6 flex items-center justify-between gap-2 rounded-lg border border-black/8 bg-[#fafafa] px-3 py-2 text-xs text-[#525252]">
+              <span className="truncate font-mono">demo@linkpulse.app</span>
+              <button
+                type="button"
+                onClick={fillDemoAccount}
+                className="shrink-0 cursor-pointer font-medium text-[#0f766e] hover:text-[#115e59]"
+              >
+                Fill demo
+              </button>
             </div>
           ) : null}
 
-          <p className="mt-6 text-center text-sm text-slate-500">
-            {isRegister ? "Already have an account? " : "Don't have an account? "}
+          <p className="mt-6 text-[13px] text-[#525252]">
+            {isRegister ? "Already have an account? " : "New to LinkPulse? "}
             <Link
               href={isRegister ? "/login" : "/register"}
-              className="font-medium text-indigo-600 hover:text-indigo-700"
+              className="font-medium text-[#0f766e] hover:text-[#115e59]"
             >
-              {isRegister ? "Sign in" : "Create one"}
+              {isRegister ? "Sign in" : "Create an account"}
             </Link>
+          </p>
+        </div>
+
+        <p className="text-xs text-[#737373]">Link routing ledger · 302 redirects · UTC expiry</p>
+      </div>
+
+      {/* Right: Calm coded product preview (no decorative blobs or stock art) */}
+      <div className="hidden items-center justify-center bg-[#f4f4f5] px-12 py-16 lg:col-span-7 lg:flex">
+        <div className="w-full max-w-[600px] animate-content-enter">
+          <p className="mb-4 font-mono text-xs text-[#737373]">Sample routing ledger</p>
+
+          <div className="overflow-hidden rounded-2xl border border-black/8 bg-white shadow-[0_8px_24px_rgba(0,0,0,0.05)]">
+            <div className="flex items-center justify-between border-b border-black/8 px-5 py-3">
+              <span className="text-[13px] font-medium text-[#171717]">Active &amp; scheduled links</span>
+              <span className="font-mono text-xs text-[#737373]">HTTP 302 · no-store</span>
+            </div>
+
+            <div className="divide-y divide-black/6">
+              {PREVIEW_ROUTES.map((row) => (
+                <div
+                  key={row.code}
+                  className="grid grid-cols-12 items-center gap-3 px-5 py-3 text-[13px]"
+                >
+                  <div className="col-span-5 min-w-0">
+                    <p className="truncate font-medium text-[#171717]">{row.label}</p>
+                    <p className="truncate text-xs text-[#737373]">{row.target}</p>
+                  </div>
+                  <div className="col-span-3">
+                    <span className="font-mono text-xs font-medium text-[#0f766e]">
+                      {row.code}
+                    </span>
+                  </div>
+                  <div className="col-span-2 flex items-center gap-2 text-xs text-[#525252]">
+                    <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${row.dot}`} />
+                    <span>{row.status}</span>
+                  </div>
+                  <div className="col-span-2 text-right">
+                    <p className="font-mono text-xs font-medium text-[#171717] tabular-nums">
+                      {row.visits}
+                    </p>
+                    <p className="text-[11px] text-[#737373]">{row.expiry}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-3 divide-x divide-black/8 border-t border-black/8 bg-[#fafafa] px-2 py-3 text-center">
+              <div>
+                <p className="font-mono text-sm font-medium text-[#171717] tabular-nums">4,967</p>
+                <p className="text-[11px] text-[#737373]">Total visits</p>
+              </div>
+              <div>
+                <p className="font-mono text-sm font-medium text-[#171717] tabular-nums">2</p>
+                <p className="text-[11px] text-[#737373]">Expiring in 7d</p>
+              </div>
+              <div>
+                <p className="font-mono text-sm font-medium text-[#171717] tabular-nums">1</p>
+                <p className="text-[11px] text-[#737373]">Expired (410)</p>
+              </div>
+            </div>
+          </div>
+
+          <p className="mt-4 text-xs text-[#525252]">
+            Replace spreadsheet link lists with atomic visit counts, explicit expirations, and
+            live status checks.
           </p>
         </div>
       </div>

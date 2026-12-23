@@ -28,7 +28,7 @@ export function Navbar({ user, onCreateClick }: NavbarProps) {
       router.push("/login");
       router.refresh();
     } catch {
-      toast.error("Failed to sign out. Please try again.");
+      toast.error("Unable to sign out");
     }
   }
 
@@ -39,42 +39,42 @@ export function Navbar({ user, onCreateClick }: NavbarProps) {
     .join("");
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 h-14 border-b border-black/8 bg-white">
+      <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <div className="flex items-center gap-6">
           <Link
             href="/dashboard"
-            className="flex items-center gap-2.5 text-slate-900 transition-opacity hover:opacity-85"
+            className="flex items-center gap-2 text-[#171717] transition-opacity duration-150 hover:opacity-80"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm">
-              <Link2 className="h-4 w-4" strokeWidth={2.4} />
+            <span className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#0f766e] text-white">
+              <Link2 className="h-4 w-4" strokeWidth={1.75} />
             </span>
-            <span className="text-base font-semibold tracking-tight">LinkPulse</span>
+            <span className="text-[15px] font-semibold tracking-tight">LinkPulse</span>
           </Link>
 
           <nav className="hidden items-center gap-1 sm:flex" aria-label="Main navigation">
             <Link
               href="/dashboard"
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                "inline-flex h-8 items-center gap-2 rounded-lg px-3 text-[13px] font-medium transition-colors duration-150",
                 pathname === "/dashboard"
-                  ? "bg-indigo-50 text-indigo-700"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+                  ? "bg-[#f4f4f5] text-[#171717]"
+                  : "text-[#525252] hover:bg-[#f4f4f5]/70 hover:text-[#171717]",
               )}
             >
-              <LayoutDashboard className="h-3.5 w-3.5" />
-              Dashboard
+              <LayoutDashboard className="h-4 w-4 text-[#737373]" strokeWidth={1.5} />
+              Links
             </Link>
             <Link
               href="/api-docs"
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                "inline-flex h-8 items-center gap-2 rounded-lg px-3 text-[13px] font-medium transition-colors duration-150",
                 pathname === "/api-docs"
-                  ? "bg-indigo-50 text-indigo-700"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+                  ? "bg-[#f4f4f5] text-[#171717]"
+                  : "text-[#525252] hover:bg-[#f4f4f5]/70 hover:text-[#171717]",
               )}
             >
-              <BookOpen className="h-3.5 w-3.5" />
+              <BookOpen className="h-4 w-4 text-[#737373]" strokeWidth={1.5} />
               API Docs
             </Link>
           </nav>
@@ -86,32 +86,31 @@ export function Navbar({ user, onCreateClick }: NavbarProps) {
             aria-label="API Docs"
             title="API Docs"
             className={cn(
-              "inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors sm:hidden",
+              "inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors duration-150 sm:hidden",
               pathname === "/api-docs"
-                ? "bg-indigo-50 text-indigo-700"
-                : "text-slate-600 hover:bg-slate-100",
+                ? "bg-[#f4f4f5] text-[#171717]"
+                : "text-[#525252] hover:bg-[#f4f4f5]",
             )}
           >
-            <BookOpen className="h-4 w-4" />
+            <BookOpen className="h-4 w-4" strokeWidth={1.5} />
           </Link>
 
           {onCreateClick ? (
-            <Button onClick={onCreateClick} size="md">
-              <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">Create Link</span>
-              <span className="sm:hidden">New</span>
+            <Button onClick={onCreateClick} size="sm" className="h-8 px-3">
+              <Plus className="h-4 w-4" strokeWidth={1.75} />
+              <span>Create link</span>
             </Button>
           ) : null}
 
           {user ? (
-            <div className="flex items-center gap-2 border-l border-slate-200 pl-2.5 sm:pl-3">
+            <div className="flex items-center gap-2 border-l border-black/8 pl-3">
               <span
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700"
+                className="flex h-7 w-7 items-center justify-center rounded-md bg-[#f4f4f5] font-mono text-[11px] font-medium text-[#525252] ring-1 ring-inset ring-black/8"
                 title={user.name ? `${user.name} (${user.email})` : user.email}
               >
                 {initials}
               </span>
-              <span className="hidden max-w-[160px] truncate text-sm font-medium text-slate-700 lg:inline">
+              <span className="hidden max-w-[160px] truncate text-[13px] font-medium text-[#525252] lg:inline">
                 {user.name ?? user.email}
               </span>
               <Button
@@ -121,13 +120,13 @@ export function Navbar({ user, onCreateClick }: NavbarProps) {
                 aria-label="Sign out"
                 title="Sign out"
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-4 w-4" strokeWidth={1.5} />
               </Button>
             </div>
           ) : (
             <Link
               href="/login"
-              className="text-sm font-medium text-indigo-600 hover:text-indigo-700"
+              className="text-[13px] font-medium text-[#525252] hover:text-[#171717]"
             >
               Sign in
             </Link>

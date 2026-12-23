@@ -39,19 +39,19 @@ function renderStatusPage(options: {
         align-items: center;
         justify-content: center;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        background: #f8fafc;
-        color: #0f172a;
+        background: #fafafa;
+        color: #171717;
         padding: 24px;
       }
       .card {
         max-width: 440px;
         width: 100%;
         background: #ffffff;
-        border: 1px solid #e2e8f0;
+        border: 1px solid rgba(23, 23, 23, 0.08);
         border-radius: 16px;
         padding: 36px 32px;
         text-align: center;
-        box-shadow: 0 4px 20px -8px rgba(15, 23, 42, 0.08);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.05);
       }
       .badge {
         display: inline-block;
@@ -80,14 +80,14 @@ function renderStatusPage(options: {
         display: inline-block;
         padding: 10px 18px;
         border-radius: 10px;
-        background: #4f46e5;
+        background: #171717;
         color: #ffffff;
         font-size: 14px;
         font-weight: 500;
         text-decoration: none;
       }
       a:hover {
-        background: #4338ca;
+        background: #2a2a2a;
       }
     </style>
   </head>

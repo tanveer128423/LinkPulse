@@ -13,18 +13,18 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<Variant, string> = {
   primary:
-    "bg-indigo-600 text-white shadow-sm hover:bg-indigo-700 focus-visible:ring-indigo-500 disabled:bg-indigo-400",
+    "bg-[#171717] text-white hover:bg-[#2a2a2a] focus-visible:ring-[#0f766e]",
   secondary:
-    "border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 hover:text-slate-900 focus-visible:ring-slate-400",
+    "border border-black/10 bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:bg-[#f4f4f5] focus-visible:ring-[#0f766e]",
   ghost:
-    "text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-slate-400",
+    "text-[#525252] hover:bg-[#f4f4f5] hover:text-[#171717] focus-visible:ring-[#0f766e]",
   danger:
-    "bg-rose-600 text-white shadow-sm hover:bg-rose-700 focus-visible:ring-rose-500 disabled:bg-rose-400",
+    "bg-[#b91c1c] text-white hover:bg-[#991b1b] focus-visible:ring-[#b91c1c]",
 };
 
 const sizeClasses: Record<Size, string> = {
-  sm: "h-8 px-3 text-xs font-medium rounded-lg gap-1.5",
-  md: "h-9.5 px-4 text-sm font-medium rounded-lg gap-2",
+  sm: "h-8 px-3 text-[13px] font-medium rounded-lg gap-2",
+  md: "h-9 px-4 text-sm font-medium rounded-lg gap-2",
   icon: "h-8 w-8 rounded-lg",
 };
 
@@ -46,14 +46,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || loading}
         className={cn(
-          "inline-flex shrink-0 cursor-pointer items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60",
+          "inline-flex shrink-0 cursor-pointer items-center justify-center transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50",
           variantClasses[variant],
           sizeClasses[size],
           className,
         )}
         {...props}
       >
-        {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+        {loading ? <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} /> : null}
         {children}
       </button>
     );

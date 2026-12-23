@@ -18,10 +18,10 @@ const SORT_OPTIONS: Array<{
   sortBy: LinkQueryFilters["sortBy"];
   sortOrder: LinkQueryFilters["sortOrder"];
 }> = [
-  { label: "Newest first", sortBy: "createdAt", sortOrder: "desc" },
-  { label: "Oldest first", sortBy: "createdAt", sortOrder: "asc" },
+  { label: "Newest", sortBy: "createdAt", sortOrder: "desc" },
+  { label: "Oldest", sortBy: "createdAt", sortOrder: "asc" },
   { label: "Most visited", sortBy: "visitCount", sortOrder: "desc" },
-  { label: "Expiring soonest", sortBy: "expiresAt", sortOrder: "asc" },
+  { label: "Expiring soon", sortBy: "expiresAt", sortOrder: "asc" },
 ];
 
 export function LinksToolbar({
@@ -44,24 +44,27 @@ export function LinksToolbar({
     <div className="space-y-3">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         {/* Search */}
-        <div className="relative w-full lg:max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <div className="relative w-full lg:max-w-xs">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373]"
+            strokeWidth={1.5}
+          />
           <input
             type="search"
             value={searchInput}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search URL, short code, or title…"
-            aria-label="Search URLs"
-            className="h-9.5 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            placeholder="Search"
+            aria-label="Search links"
+            className="h-9 w-full rounded-lg border border-black/10 bg-[#fafafa] pl-9 pr-8 text-[13px] text-[#171717] placeholder:text-[#737373] transition-colors duration-150 focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0f766e]/15"
           />
           {searchInput ? (
             <button
               type="button"
               onClick={() => onSearchChange("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-slate-400 hover:text-slate-600"
+              className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer p-1 text-[#737373] hover:text-[#171717]"
               aria-label="Clear search"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" strokeWidth={1.5} />
             </button>
           ) : null}
         </div>
@@ -71,7 +74,7 @@ export function LinksToolbar({
           <div
             role="group"
             aria-label="Filter by status"
-            className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5"
+            className="inline-flex h-9 items-center rounded-lg border border-black/8 bg-[#f4f4f5] p-1"
           >
             {(["all", "active", "expired"] as const).map((status) => (
               <button
@@ -85,10 +88,10 @@ export function LinksToolbar({
                   })
                 }
                 className={cn(
-                  "cursor-pointer rounded-md px-3 py-1 text-xs font-medium capitalize transition-all",
+                  "h-7 cursor-pointer rounded-[6px] px-3 text-xs font-medium capitalize transition-[color,background-color,box-shadow] duration-150",
                   filters.status === status
-                    ? "bg-white text-slate-900 shadow-sm"
-                    : "text-slate-600 hover:text-slate-900",
+                    ? "bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                    : "text-[#525252] hover:text-[#171717]",
                 )}
               >
                 {status}
@@ -105,7 +108,7 @@ export function LinksToolbar({
                 page: 1,
               })
             }
-            className="h-8.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            className="h-9 rounded-lg border border-black/10 bg-white px-3 text-xs font-medium text-[#525252] transition-colors duration-150 focus:border-[#0f766e] focus:outline-none focus:ring-2 focus:ring-[#0f766e]/15"
           >
             <option value="all">All categories</option>
             {(Object.entries(CATEGORY_LABELS) as Array<[LinkCategory, string]>).map(
@@ -118,7 +121,10 @@ export function LinksToolbar({
           </select>
 
           <div className="relative inline-flex items-center">
-            <ArrowUpDown className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
+            <ArrowUpDown
+              className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#737373]"
+              strokeWidth={1.5}
+            />
             <select
               aria-label="Sort links"
               value={currentSortKey}
@@ -129,10 +135,13 @@ export function LinksToolbar({
                 ];
                 onUpdateFilters({ sortBy, sortOrder, page: 1 });
               }}
-              className="h-8.5 rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              className="h-9 rounded-lg border border-black/10 bg-white pl-8 pr-3 text-xs font-medium text-[#525252] transition-colors duration-150 focus:border-[#0f766e] focus:outline-none focus:ring-2 focus:ring-[#0f766e]/15"
             >
               {SORT_OPTIONS.map((opt) => (
-                <option key={`${opt.sortBy}:${opt.sortOrder}`} value={`${opt.sortBy}:${opt.sortOrder}`}>
+                <option
+                  key={`${opt.sortBy}:${opt.sortOrder}`}
+                  value={`${opt.sortBy}:${opt.sortOrder}`}
+                >
                   {opt.label}
                 </option>
               ))}
@@ -144,63 +153,63 @@ export function LinksToolbar({
       {/* Removable active filter chips */}
       {hasActiveFilters ? (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-slate-500">Active filters:</span>
+          <span className="text-[#737373]">Filters</span>
           {searchInput.trim() ? (
             <button
               type="button"
               onClick={() => onSearchChange("")}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-medium text-indigo-700 hover:bg-indigo-100"
+              className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-black/10 bg-[#f4f4f5] px-2 font-medium text-[#171717] hover:bg-[#e4e4e7]"
             >
-              Search: &ldquo;{searchInput.trim()}&rdquo;
-              <X className="h-3 w-3" />
+              {searchInput.trim()}
+              <X className="h-3 w-3 text-[#737373]" strokeWidth={1.5} />
             </button>
           ) : null}
           {filters.status !== "all" ? (
             <button
               type="button"
               onClick={() => onUpdateFilters({ status: "all", page: 1 })}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-medium capitalize text-slate-700 hover:bg-slate-200"
+              className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-black/10 bg-[#f4f4f5] px-2 font-medium capitalize text-[#171717] hover:bg-[#e4e4e7]"
             >
-              Status: {filters.status}
-              <X className="h-3 w-3" />
+              {filters.status}
+              <X className="h-3 w-3 text-[#737373]" strokeWidth={1.5} />
             </button>
           ) : null}
           {filters.expiringSoon ? (
             <button
               type="button"
               onClick={() => onUpdateFilters({ expiringSoon: false, page: 1 })}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-medium text-amber-800 hover:bg-amber-100"
+              className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-[#b45309]/25 bg-[#fffbeb] px-2 font-medium text-[#b45309] hover:bg-[#fef3c7]"
             >
-              Expiring ≤ 7 days
-              <X className="h-3 w-3" />
+              Expiring in 7d
+              <X className="h-3 w-3" strokeWidth={1.5} />
             </button>
           ) : null}
           {filters.neverOpened ? (
             <button
               type="button"
               onClick={() => onUpdateFilters({ neverOpened: false, page: 1 })}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700 hover:bg-slate-200"
+              className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-black/10 bg-[#f4f4f5] px-2 font-medium text-[#171717] hover:bg-[#e4e4e7]"
             >
-              0 visits only
-              <X className="h-3 w-3" />
+              0 visits
+              <X className="h-3 w-3 text-[#737373]" strokeWidth={1.5} />
             </button>
           ) : null}
           {filters.category !== "all" ? (
             <button
               type="button"
               onClick={() => onUpdateFilters({ category: "all", page: 1 })}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700 hover:bg-slate-200"
+              className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-black/10 bg-[#f4f4f5] px-2 font-medium text-[#171717] hover:bg-[#e4e4e7]"
             >
-              Category: {CATEGORY_LABELS[filters.category]}
-              <X className="h-3 w-3" />
+              {CATEGORY_LABELS[filters.category]}
+              <X className="h-3 w-3 text-[#737373]" strokeWidth={1.5} />
             </button>
           ) : null}
           <button
             type="button"
             onClick={onResetFilters}
-            className="cursor-pointer font-medium text-indigo-600 hover:text-indigo-800"
+            className="cursor-pointer font-medium text-[#0f766e] hover:text-[#115e59]"
           >
-            Clear all
+            Reset
           </button>
         </div>
       ) : null}

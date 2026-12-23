@@ -1,12 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <defs>
-    <linearGradient id="lp-bg" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#6366f1" />
-      <stop offset="100%" stop-color="#4338ca" />
-    </linearGradient>
-  </defs>
-  <rect width="32" height="32" rx="8" fill="url(#lp-bg)" />
-  <g stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-45 16 16)">
+  <rect width="32" height="32" rx="8" fill="#0f766e" />
+  <g stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-45 16 16)">
     <path d="M13 11.5H10.5A4.5 4.5 0 0 0 10.5 20.5H13" />
     <path d="M19 11.5H21.5A4.5 4.5 0 0 1 21.5 20.5H19" />
     <line x1="12.5" y1="16" x2="19.5" y2="16" />

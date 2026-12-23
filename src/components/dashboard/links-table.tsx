@@ -13,7 +13,6 @@ import {
   SearchX,
   Trash2,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
@@ -45,20 +44,20 @@ interface LinksTableProps {
 function StatusCell({ link }: { link: LinkDto }) {
   if (link.status === "EXPIRED") {
     return (
-      <Badge tone="rose">
-        <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+      <span className="inline-flex items-center gap-2 text-xs font-medium text-[#b91c1c]">
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#b91c1c]" />
         Expired
-      </Badge>
+      </span>
     );
   }
   return (
     <div className="flex flex-col items-start gap-1">
-      <Badge tone="emerald">
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+      <span className="inline-flex items-center gap-2 text-xs font-medium text-[#15803d]">
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#15803d]" />
         Active
-      </Badge>
+      </span>
       {link.isExpiringSoon && link.expiresAt ? (
-        <span className="text-[11px] font-medium text-amber-700">
+        <span className="pl-3.5 font-mono text-[11px] text-[#b45309]">
           {formatRelativeCountdown(link.expiresAt)}
         </span>
       ) : null}
@@ -84,16 +83,12 @@ export function LinksTable({
 
   if (isError) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-rose-200 bg-rose-50/70 px-6 py-12 text-center">
-        <AlertCircle className="h-8 w-8 text-rose-500" />
-        <h3 className="mt-3 text-sm font-semibold text-rose-900">
-          Couldn&apos;t load your links
-        </h3>
-        <p className="mt-1 text-xs text-rose-700">
-          Please check your connection and try again.
-        </p>
+      <div className="flex flex-col items-center justify-center rounded-xl border border-[#b91c1c]/20 bg-[#fef2f2] px-6 py-12 text-center">
+        <AlertCircle className="h-6 w-6 text-[#b91c1c]" strokeWidth={1.5} />
+        <h3 className="mt-3 text-sm font-medium text-[#171717]">Unable to load links</h3>
+        <p className="mt-1 text-xs text-[#525252]">Check your connection and try again.</p>
         <Button variant="secondary" size="sm" onClick={onRetry} className="mt-4">
-          Try again
+          Retry
         </Button>
       </div>
     );
@@ -101,18 +96,15 @@ export function LinksTable({
 
   if (isLoading) {
     return (
-      <div className="space-y-3 py-2">
+      <div className="divide-y divide-black/6 border-t border-black/8">
         {Array.from({ length: 5 }).map((_, idx) => (
-          <div
-            key={idx}
-            className="flex items-center justify-between gap-4 rounded-xl border border-slate-100 p-4"
-          >
+          <div key={idx} className="flex h-16 items-center justify-between gap-4 px-2">
             <div className="w-1/3 space-y-2">
               <Skeleton className="h-4 w-3/4" />
               <Skeleton className="h-3 w-1/2" />
             </div>
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-5 w-16 rounded-full" />
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-4 w-16" />
             <Skeleton className="h-4 w-12" />
             <Skeleton className="h-4 w-20" />
             <Skeleton className="h-8 w-24" />
@@ -128,15 +120,11 @@ export function LinksTable({
   if (links.length === 0) {
     if (hasActiveFilters) {
       return (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-6 py-14 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
-            <SearchX className="h-5 w-5" />
-          </div>
-          <h3 className="mt-3.5 text-sm font-semibold text-slate-900">
-            No matching URLs found
-          </h3>
-          <p className="mt-1 max-w-sm text-xs text-slate-500">
-            Try adjusting your search query, status filter, or category selection.
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-black/12 bg-[#fafafa] px-6 py-12 text-center">
+          <SearchX className="h-6 w-6 text-[#737373]" strokeWidth={1.5} />
+          <h3 className="mt-3 text-sm font-medium text-[#171717]">No matching links</h3>
+          <p className="mt-1 max-w-sm text-xs text-[#737373]">
+            Adjust the search term, status, or category filter to see results.
           </p>
           <Button variant="secondary" size="sm" onClick={onResetFilters} className="mt-4">
             Reset filters
@@ -146,20 +134,15 @@ export function LinksTable({
     }
 
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-6 py-16 text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-          <Link2 className="h-6 w-6" />
-        </div>
-        <h3 className="mt-4 text-base font-semibold text-slate-900">
-          Create your first shortened link
-        </h3>
-        <p className="mt-1.5 max-w-md text-sm text-slate-500">
-          Shorten campaign, documentation, or social URLs, set optional expiration dates, and
-          track every visit in one place.
+      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-black/12 bg-[#fafafa] px-6 py-16 text-center">
+        <Link2 className="h-6 w-6 text-[#737373]" strokeWidth={1.5} />
+        <h3 className="mt-3 text-sm font-medium text-[#171717]">No links yet</h3>
+        <p className="mt-1 max-w-sm text-xs text-[#737373]">
+          Create a short URL to configure optional expiration and track visits.
         </p>
-        <Button onClick={onCreateClick} className="mt-5">
-          <Plus className="h-4 w-4" />
-          Create Link
+        <Button onClick={onCreateClick} size="sm" className="mt-4">
+          <Plus className="h-4 w-4" strokeWidth={1.75} />
+          Create link
         </Button>
       </div>
     );
@@ -169,38 +152,41 @@ export function LinksTable({
   const rangeEnd = meta ? Math.min(meta.totalItems, meta.page * meta.limit) : 0;
 
   return (
-    <div className={`transition-opacity ${isFetching ? "opacity-70" : "opacity-100"}`}>
+    <div className={`transition-opacity duration-150 ${isFetching ? "opacity-60" : "opacity-100"}`}>
       {/* Desktop Table */}
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full border-collapse text-left">
           <thead>
-            <tr className="border-b border-slate-200 text-xs font-medium uppercase tracking-wider text-slate-500">
-              <th className="py-3 pl-4 pr-3">Original URL</th>
-              <th className="px-3 py-3">Short URL</th>
-              <th className="px-3 py-3">Status</th>
-              <th className="px-3 py-3 text-right">Visits</th>
-              <th className="px-3 py-3">Created</th>
-              <th className="px-3 py-3">Expires</th>
-              <th className="py-3 pl-3 pr-4 text-right">Actions</th>
+            <tr className="border-y border-black/8 text-xs font-medium text-[#737373]">
+              <th className="py-3 pl-2 pr-4 font-medium">Original URL</th>
+              <th className="px-4 py-3 font-medium">Short URL</th>
+              <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 text-right font-medium">Visits</th>
+              <th className="px-4 py-3 font-medium">Created</th>
+              <th className="px-4 py-3 font-medium">Expires</th>
+              <th className="py-3 pl-4 pr-2 text-right font-medium">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 text-sm">
+          <tbody className="divide-y divide-black/6 text-[13px]">
             {links.map((link) => {
               const isCopied = copiedKey === link.id;
               return (
-                <tr key={link.id} className="group transition-colors hover:bg-slate-50/80">
-                  <td className="max-w-[280px] py-3.5 pl-4 pr-3">
-                    <div className="flex flex-col gap-0.5">
+                <tr
+                  key={link.id}
+                  className="group transition-colors duration-150 hover:bg-[#fafafa]"
+                >
+                  <td className="max-w-[300px] py-3 pl-2 pr-4">
+                    <div className="flex flex-col gap-1">
                       <div className="flex items-center gap-2">
                         {link.title ? (
-                          <span className="truncate font-medium text-slate-900">
+                          <span className="truncate font-medium text-[#171717]">
                             {link.title}
                           </span>
                         ) : null}
                         {link.category ? (
-                          <Badge tone="indigo" className="px-2 py-0 text-[10px]">
+                          <span className="shrink-0 font-mono text-[11px] text-[#737373]">
                             {CATEGORY_LABELS[link.category]}
-                          </Badge>
+                          </span>
                         ) : null}
                       </div>
                       <a
@@ -208,70 +194,59 @@ export function LinksTable({
                         target="_blank"
                         rel="noopener noreferrer"
                         title={link.originalUrl}
-                        className="inline-flex max-w-full items-center gap-1 truncate text-xs text-slate-500 hover:text-indigo-600"
+                        className="inline-flex max-w-full items-center gap-1 truncate text-xs text-[#737373] transition-colors duration-150 hover:text-[#171717]"
                       >
                         <span className="truncate">{truncateUrl(link.originalUrl, 44)}</span>
-                        <ExternalLink className="h-3 w-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
+                        <ExternalLink
+                          className="h-3 w-3 shrink-0 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+                          strokeWidth={1.5}
+                        />
                       </a>
                     </div>
                   </td>
 
-                  <td className="whitespace-nowrap px-3 py-3.5">
-                    <div className="inline-flex items-center gap-1.5">
-                      <a
-                        href={link.shortUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-mono text-xs font-medium text-indigo-700 hover:text-indigo-900 hover:underline"
-                        title={link.shortUrl}
-                      >
-                        /r/{link.shortCode}
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => copy(link.shortUrl, link.id)}
-                        className="cursor-pointer rounded p-1 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700"
-                        aria-label={`Copy short URL for ${link.title ?? link.shortCode}`}
-                        title="Copy short URL"
-                      >
-                        {isCopied ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-600" />
-                        ) : (
-                          <Copy className="h-3.5 w-3.5" />
-                        )}
-                      </button>
-                    </div>
+                  <td className="whitespace-nowrap px-4 py-3">
+                    <a
+                      href={link.shortUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono text-xs font-medium text-[#0f766e] hover:underline"
+                      title={link.shortUrl}
+                    >
+                      /r/{link.shortCode}
+                    </a>
                   </td>
 
-                  <td className="whitespace-nowrap px-3 py-3.5">
+                  <td className="whitespace-nowrap px-4 py-3">
                     <StatusCell link={link} />
                   </td>
 
-                  <td className="whitespace-nowrap px-3 py-3.5 text-right font-semibold text-slate-900 tabular-nums">
+                  <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-[13px] font-medium text-[#171717] tabular-nums">
                     {formatNumber(link.visitCount)}
                   </td>
 
                   <td
-                    className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-500"
+                    className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[#525252]"
                     title={formatDateTime(link.createdAt)}
                   >
                     {formatShortDate(link.createdAt)}
                   </td>
 
                   <td
-                    className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-500"
+                    className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[#525252]"
                     title={link.expiresAt ? formatDateTime(link.expiresAt) : "Never expires"}
                   >
                     {link.expiresAt ? (
-                      <span className={link.status === "EXPIRED" ? "text-rose-600" : ""}>
+                      <span className={link.status === "EXPIRED" ? "text-[#b91c1c]" : ""}>
                         {formatShortDate(link.expiresAt)}
                       </span>
                     ) : (
-                      <span className="text-slate-400">Never</span>
+                      <span className="text-[#737373]">Never</span>
                     )}
                   </td>
 
-                  <td className="whitespace-nowrap py-3.5 pl-3 pr-4 text-right">
+                  {/* Single Copy action (duplicate inline copy icon removed) */}
+                  <td className="whitespace-nowrap py-3 pl-4 pr-2 text-right">
                     <div className="inline-flex items-center justify-end gap-1">
                       <Button
                         variant="ghost"
@@ -281,9 +256,9 @@ export function LinksTable({
                         title="Copy short URL"
                       >
                         {isCopied ? (
-                          <Check className="h-4 w-4 text-emerald-600" />
+                          <Check className="h-4 w-4 text-[#15803d]" strokeWidth={1.75} />
                         ) : (
-                          <Copy className="h-4 w-4" />
+                          <Copy className="h-4 w-4" strokeWidth={1.5} />
                         )}
                       </Button>
                       <Button
@@ -293,7 +268,7 @@ export function LinksTable({
                         aria-label={`Edit ${link.title ?? link.shortCode}`}
                         title="Edit link"
                       >
-                        <Pencil className="h-4 w-4" />
+                        <Pencil className="h-4 w-4" strokeWidth={1.5} />
                       </Button>
                       <Button
                         variant="ghost"
@@ -301,9 +276,9 @@ export function LinksTable({
                         onClick={() => onDeleteClick(link)}
                         aria-label={`Delete ${link.title ?? link.shortCode}`}
                         title="Delete link"
-                        className="hover:bg-rose-50 hover:text-rose-600"
+                        className="hover:bg-[#fef2f2] hover:text-[#b91c1c]"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-4 w-4" strokeWidth={1.5} />
                       </Button>
                     </div>
                   </td>
@@ -315,33 +290,30 @@ export function LinksTable({
       </div>
 
       {/* Mobile Cards */}
-      <div className="space-y-3 md:hidden">
+      <div className="divide-y divide-black/8 border-t border-black/8 md:hidden">
         {links.map((link) => {
           const isCopied = copiedKey === link.id;
           return (
-            <div
-              key={link.id}
-              className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
-            >
+            <div key={link.id} className="space-y-3 py-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <a
                       href={link.shortUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-mono text-sm font-semibold text-indigo-700"
+                      className="font-mono text-xs font-medium text-[#0f766e]"
                     >
                       /r/{link.shortCode}
                     </a>
                     {link.category ? (
-                      <Badge tone="indigo" className="px-2 py-0 text-[10px]">
+                      <span className="font-mono text-[11px] text-[#737373]">
                         {CATEGORY_LABELS[link.category]}
-                      </Badge>
+                      </span>
                     ) : null}
                   </div>
                   {link.title ? (
-                    <p className="mt-0.5 truncate text-sm font-medium text-slate-900">
+                    <p className="mt-1 truncate text-sm font-medium text-[#171717]">
                       {link.title}
                     </p>
                   ) : null}
@@ -353,25 +325,25 @@ export function LinksTable({
                 href={link.originalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-2 block truncate text-xs text-slate-500"
+                className="block truncate text-xs text-[#737373]"
               >
                 {truncateUrl(link.originalUrl, 52)}
               </a>
 
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-100 pt-3 text-xs text-slate-500">
-                <span>
-                  <strong className="font-semibold text-slate-900 tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-[#525252]">
+                <span className="tabular-nums">
+                  <strong className="font-medium text-[#171717]">
                     {formatNumber(link.visitCount)}
                   </strong>{" "}
                   visits
                 </span>
-                <span>Created {formatShortDate(link.createdAt)}</span>
+                <span>{formatShortDate(link.createdAt)}</span>
                 <span>
-                  {link.expiresAt ? `Expires ${formatShortDate(link.expiresAt)}` : "Never expires"}
+                  {link.expiresAt ? `Exp ${formatShortDate(link.expiresAt)}` : "Never"}
                 </span>
               </div>
 
-              <div className="mt-3 flex items-center gap-2">
+              <div className="flex items-center gap-2">
                 <Button
                   variant="secondary"
                   size="sm"
@@ -379,9 +351,9 @@ export function LinksTable({
                   className="flex-1"
                 >
                   {isCopied ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    <Check className="h-3.5 w-3.5 text-[#15803d]" strokeWidth={1.75} />
                   ) : (
-                    <Copy className="h-3.5 w-3.5" />
+                    <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
                   )}
                   {isCopied ? "Copied" : "Copy"}
                 </Button>
@@ -391,7 +363,7 @@ export function LinksTable({
                   onClick={() => onEditClick(link)}
                   className="flex-1"
                 >
-                  <Pencil className="h-3.5 w-3.5" />
+                  <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} />
                   Edit
                 </Button>
                 <Button
@@ -399,9 +371,9 @@ export function LinksTable({
                   size="icon"
                   onClick={() => onDeleteClick(link)}
                   aria-label={`Delete ${link.shortCode}`}
-                  className="text-rose-600 hover:bg-rose-50"
+                  className="text-[#b91c1c] hover:bg-[#fef2f2]"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="h-4 w-4" strokeWidth={1.5} />
                 </Button>
               </div>
             </div>
@@ -411,38 +383,37 @@ export function LinksTable({
 
       {/* Pagination Footer */}
       {meta ? (
-        <div className="mt-4 flex flex-col items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-500 sm:flex-row">
+        <div className="mt-4 flex flex-col items-center justify-between gap-3 border-t border-black/8 pt-4 text-xs text-[#737373] sm:flex-row">
           <div className="flex items-center gap-3">
-            <span>
-              Showing <strong className="font-medium text-slate-800">{rangeStart}–{rangeEnd}</strong>{" "}
-              of <strong className="font-medium text-slate-800">{meta.totalItems}</strong> links
+            <span className="font-mono tabular-nums">
+              {rangeStart}–{rangeEnd} of {meta.totalItems}
             </span>
             <select
               aria-label="Rows per page"
               value={meta.limit}
               onChange={(e) => onLimitChange(Number(e.target.value))}
-              className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none"
+              className="h-8 rounded-md border border-black/10 bg-white px-2 text-xs text-[#525252] focus:border-[#0f766e] focus:outline-none"
             >
               {[10, 20, 50].map((size) => (
                 <option key={size} value={size}>
-                  {size} / page
+                  {size} per page
                 </option>
               ))}
             </select>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <Button
               variant="secondary"
               size="sm"
               disabled={meta.page <= 1}
               onClick={() => onPageChange(meta.page - 1)}
             >
-              <ChevronLeft className="h-3.5 w-3.5" />
-              Previous
+              <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
+              Prev
             </Button>
-            <span className="px-2 tabular-nums">
-              Page {meta.page} of {meta.totalPages}
+            <span className="px-2 font-mono tabular-nums">
+              {meta.page} / {meta.totalPages}
             </span>
             <Button
               variant="secondary"
@@ -451,7 +422,7 @@ export function LinksTable({
               onClick={() => onPageChange(meta.page + 1)}
             >
               Next
-              <ChevronRight className="h-3.5 w-3.5" />
+              <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
             </Button>
           </div>
         </div>

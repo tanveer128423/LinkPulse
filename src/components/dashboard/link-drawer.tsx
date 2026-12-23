@@ -24,9 +24,9 @@ interface LinkDrawerProps {
 
 const EXPIRY_PRESETS = [
   { label: "Never", hours: null },
-  { label: "24 hours", hours: 24 },
-  { label: "7 days", hours: 24 * 7 },
-  { label: "30 days", hours: 24 * 30 },
+  { label: "24h", hours: 24 },
+  { label: "7d", hours: 24 * 7 },
+  { label: "30d", hours: 24 * 30 },
 ] as const;
 
 export function LinkDrawer({ open, editingLink, onClose }: LinkDrawerProps) {
@@ -88,13 +88,13 @@ export function LinkDrawer({ open, editingLink, onClose }: LinkDrawerProps) {
 
     const urlCheck = isSafeHttpUrl(originalUrl);
     if (!urlCheck.valid) {
-      setUrlError(urlCheck.reason ?? "Enter a valid URL starting with http:// or https://.");
+      setUrlError(urlCheck.reason ?? "Enter a valid http:// or https:// URL");
       return;
     }
 
     const expiresIso = localDateTimeInputToIso(expiresAtInput);
     if (expiresAtInput.trim() && !expiresIso) {
-      setFormError("Enter a valid expiration date and time, or clear the field.");
+      setFormError("Enter a valid expiration date and time, or clear the field");
       return;
     }
 
@@ -103,7 +103,7 @@ export function LinkDrawer({ open, editingLink, onClose }: LinkDrawerProps) {
       expiresAtInput === toLocalDateTimeInput(editingLink.expiresAt);
 
     if (expiresIso && !originalExpiryUnchanged && new Date(expiresIso).getTime() <= Date.now()) {
-      setFormError("Expiration date must be in the future (or clear it to never expire).");
+      setFormError("Expiration date must be in the future");
       return;
     }
 
@@ -118,7 +118,7 @@ export function LinkDrawer({ open, editingLink, onClose }: LinkDrawerProps) {
             ...(originalExpiryUnchanged ? {} : { expiresAt: expiresIso }),
           },
         });
-        toast.success("Link updated successfully");
+        toast.success("Link updated");
       } else {
         const created = await createLink.mutateAsync({
           originalUrl: urlCheck.normalized ?? originalUrl.trim(),
@@ -126,7 +126,7 @@ export function LinkDrawer({ open, editingLink, onClose }: LinkDrawerProps) {
           category: category ? category : null,
           expiresAt: expiresIso,
         });
-        toast.success(`Short link /r/${created.shortCode} created`, {
+        toast.success(`Created /r/${created.shortCode}`, {
           action: {
             label: "Copy",
             onClick: () => copy(created.shortUrl, created.id),
@@ -138,78 +138,69 @@ export function LinkDrawer({ open, editingLink, onClose }: LinkDrawerProps) {
       if (err instanceof ApiClientError) {
         setFormError(err.message);
       } else {
-        setFormError("Failed to save link. Please try again.");
+        setFormError("Unable to save link");
       }
     }
   }
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-900/35 backdrop-blur-[2px] animate-fade-in"
+      className="fixed inset-0 z-50 flex justify-end bg-black/25 animate-fade-in"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="link-drawer-title"
     >
       <div
-        className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl animate-drawer-in"
+        className="flex h-full w-full max-w-md flex-col border-l border-black/8 bg-white shadow-[0_8px_32px_rgba(0,0,0,0.12)] animate-drawer-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-          <div>
-            <h2 id="link-drawer-title" className="text-base font-semibold text-slate-900">
-              {isEditing ? "Edit Link" : "Create Short Link"}
-            </h2>
-            <p className="text-xs text-slate-500">
-              {isEditing
-                ? "Update destination URL, label, or expiration date."
-                : "Shorten a URL and optionally schedule expiration."}
-            </p>
-          </div>
+        <div className="flex h-14 items-center justify-between border-b border-black/8 px-6">
+          <h2 id="link-drawer-title" className="text-[15px] font-medium text-[#171717]">
+            {isEditing ? "Edit link" : "Create link"}
+          </h2>
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="cursor-pointer rounded-md p-1 text-[#737373] transition-colors duration-150 hover:bg-[#f4f4f5] hover:text-[#171717]"
             aria-label="Close drawer"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" strokeWidth={1.5} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-y-auto px-6 py-5">
+        <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-y-auto px-6 py-6">
           <div className="space-y-5">
             {formError ? (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-700"
+                className="flex items-start gap-2 rounded-lg border border-[#b91c1c]/20 bg-[#fef2f2] px-3 py-2 text-xs text-[#b91c1c]"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
                 <span>{formError}</span>
               </div>
             ) : null}
 
             {editingLink ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
-                <span className="block text-[11px] font-medium uppercase tracking-wider text-slate-500">
-                  Short URL (immutable)
-                </span>
+              <div className="rounded-lg border border-black/8 bg-[#fafafa] px-4 py-3">
+                <span className="block text-xs text-[#737373]">Short URL</span>
                 <div className="mt-1 flex items-center justify-between gap-2">
-                  <span className="truncate font-mono text-xs font-medium text-indigo-700">
+                  <span className="truncate font-mono text-xs font-medium text-[#0f766e]">
                     {editingLink.shortUrl}
                   </span>
                   <button
                     type="button"
                     onClick={() => copy(editingLink.shortUrl, `drawer-${editingLink.id}`)}
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900"
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-black/10 bg-white px-2 py-1 text-xs font-medium text-[#525252] hover:text-[#171717]"
                   >
                     {copiedKey === `drawer-${editingLink.id}` ? (
                       <>
-                        <Check className="h-3 w-3 text-emerald-600" />
+                        <Check className="h-3.5 w-3.5 text-[#15803d]" strokeWidth={1.75} />
                         Copied
                       </>
                     ) : (
                       <>
-                        <Copy className="h-3 w-3" />
+                        <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
                         Copy
                       </>
                     )}
@@ -218,14 +209,14 @@ export function LinkDrawer({ open, editingLink, onClose }: LinkDrawerProps) {
               </div>
             ) : null}
 
-            <div className="space-y-1.5">
-              <label htmlFor="original-url" className="block text-sm font-medium text-slate-700">
-                Destination URL <span className="text-rose-500">*</span>
+            <div className="space-y-2">
+              <label htmlFor="original-url" className="block text-[13px] font-medium text-[#171717]">
+                Destination URL
               </label>
               <Input
                 id="original-url"
                 type="url"
-                placeholder="https://example.com/campaign-page"
+                placeholder="https://example.com/page"
                 value={originalUrl}
                 onChange={(e) => {
                   setOriginalUrl(e.target.value);
@@ -236,37 +227,35 @@ export function LinkDrawer({ open, editingLink, onClose }: LinkDrawerProps) {
                 required
               />
               {urlError ? (
-                <p className="text-xs text-rose-600">{urlError}</p>
-              ) : (
-                <p className="text-xs text-slate-400">Must start with http:// or https://</p>
-              )}
+                <p className="text-xs text-[#b91c1c]">{urlError}</p>
+              ) : null}
             </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="link-title" className="block text-sm font-medium text-slate-700">
-                Title <span className="font-normal text-slate-400">(optional)</span>
+            <div className="space-y-2">
+              <label htmlFor="link-title" className="block text-[13px] font-medium text-[#171717]">
+                Title <span className="font-normal text-[#737373]">(optional)</span>
               </label>
               <Input
                 id="link-title"
                 type="text"
                 maxLength={120}
-                placeholder="e.g., Q1 Product Launch"
+                placeholder="Q1 product launch"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="link-category" className="block text-sm font-medium text-slate-700">
-                Category <span className="font-normal text-slate-400">(optional)</span>
+            <div className="space-y-2">
+              <label htmlFor="link-category" className="block text-[13px] font-medium text-[#171717]">
+                Category <span className="font-normal text-[#737373]">(optional)</span>
               </label>
               <select
                 id="link-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as LinkCategory | "")}
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className="h-10 w-full rounded-lg border border-black/10 bg-white px-3 text-sm text-[#171717] transition-colors duration-150 focus:border-[#0f766e] focus:outline-none focus:ring-2 focus:ring-[#0f766e]/15"
               >
-                <option value="">No category</option>
+                <option value="">None</option>
                 {(Object.entries(CATEGORY_LABELS) as Array<[LinkCategory, string]>).map(
                   ([value, label]) => (
                     <option key={value} value={value}>
@@ -278,16 +267,16 @@ export function LinkDrawer({ open, editingLink, onClose }: LinkDrawerProps) {
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="link-expiry" className="block text-sm font-medium text-slate-700">
-                Expiration Date <span className="font-normal text-slate-400">(optional)</span>
+              <label htmlFor="link-expiry" className="block text-[13px] font-medium text-[#171717]">
+                Expiration <span className="font-normal text-[#737373]">(optional)</span>
               </label>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {EXPIRY_PRESETS.map((preset) => (
                   <button
                     key={preset.label}
                     type="button"
                     onClick={() => applyPreset(preset.hours)}
-                    className="cursor-pointer rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                    className="h-7 cursor-pointer rounded-md border border-black/10 bg-[#fafafa] px-2.5 font-mono text-xs text-[#525252] transition-colors duration-150 hover:border-[#0f766e]/40 hover:bg-[#f0fdfa] hover:text-[#0f766e]"
                   >
                     {preset.label}
                   </button>
@@ -299,18 +288,16 @@ export function LinkDrawer({ open, editingLink, onClose }: LinkDrawerProps) {
                 value={expiresAtInput}
                 onChange={(e) => setExpiresAtInput(e.target.value)}
               />
-              <p className="text-xs text-slate-400">
-                Leave empty for a permanent link. Times are saved in UTC automatically.
-              </p>
+              <p className="text-xs text-[#737373]">Stored in UTC. Leave blank for no expiry.</p>
             </div>
           </div>
 
-          <div className="mt-auto flex items-center justify-end gap-2.5 border-t border-slate-200 pt-5">
+          <div className="mt-auto flex items-center justify-end gap-2 border-t border-black/8 pt-5">
             <Button type="button" variant="secondary" onClick={onClose} disabled={isPending}>
               Cancel
             </Button>
             <Button type="submit" loading={isPending}>
-              {isEditing ? "Save Changes" : "Create Link"}
+              {isEditing ? "Save changes" : "Create link"}
             </Button>
           </div>
         </form>

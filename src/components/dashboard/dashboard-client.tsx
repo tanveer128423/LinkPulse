@@ -169,19 +169,20 @@ export function DashboardClient({ initialUser }: { initialUser: AuthUser }) {
   const displayUser = userQuery.data ?? initialUser;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-[#fafafa]">
       <Navbar user={displayUser} onCreateClick={openCreateDrawer} />
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-              Link Dashboard
-            </h1>
-            <p className="text-sm text-slate-500">
-              Create, organize, expire, and monitor your shortened URLs in one workspace.
-            </p>
-          </div>
+      <main className="mx-auto max-w-[1440px] space-y-6 px-4 py-6 sm:px-6 lg:px-8 animate-content-enter">
+        <div className="flex items-baseline justify-between gap-4">
+          <h1 className="text-[24px] font-medium leading-tight tracking-[-0.015em] text-[#171717]">
+            Links
+          </h1>
+          {linksQuery.data ? (
+            <span className="font-mono text-xs text-[#737373] tabular-nums">
+              {linksQuery.data.meta.totalItems}{" "}
+              {linksQuery.data.meta.totalItems === 1 ? "link" : "links"}
+            </span>
+          ) : null}
         </div>
 
         <OverviewCards
@@ -194,29 +195,11 @@ export function DashboardClient({ initialUser }: { initialUser: AuthUser }) {
           }
         />
 
-        <InsightsPanel
-          data={insightsQuery.data}
-          isLoading={insightsQuery.isLoading}
-          isError={insightsQuery.isError}
-          onRetry={() => insightsQuery.refetch()}
-          onApplyAction={applyInsightAction}
-        />
-
         <section
           id="links-section"
           aria-label="Shortened URLs"
-          className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
+          className="space-y-4 rounded-2xl border border-black/8 bg-white p-5 sm:p-6"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-slate-900">All Links</h2>
-            {linksQuery.data ? (
-              <span className="text-xs text-slate-500 tabular-nums">
-                {linksQuery.data.meta.totalItems}{" "}
-                {linksQuery.data.meta.totalItems === 1 ? "result" : "results"}
-              </span>
-            ) : null}
-          </div>
-
           <LinksToolbar
             searchInput={searchInput}
             onSearchChange={setSearchInput}
@@ -240,6 +223,14 @@ export function DashboardClient({ initialUser }: { initialUser: AuthUser }) {
             onLimitChange={(limit) => updateFilters({ limit, page: 1 })}
           />
         </section>
+
+        <InsightsPanel
+          data={insightsQuery.data}
+          isLoading={insightsQuery.isLoading}
+          isError={insightsQuery.isError}
+          onRetry={() => insightsQuery.refetch()}
+          onApplyAction={applyInsightAction}
+        />
       </main>
 
       <LinkDrawer
