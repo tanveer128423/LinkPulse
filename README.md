@@ -1,24 +1,21 @@
-# LinkPulse — Lightweight Link Management Platform
+# LinkPulse
 
-LinkPulse is a full-stack link management platform built to replace spreadsheet-based URL tracking for campaigns, documentation, social media, and marketing teams.
+A lightweight link management platform for creating, organizing, expiring, and tracking shortened URLs — built with **Next.js 15**, **TypeScript**, **Prisma**, and **PostgreSQL**.
 
-## Key Features
+- **Live Demo:** https://link-pulse-bay.vercel.app
+- **Repository:** https://github.com/tanveer128423/LinkPulse
+- **API Docs:** `/api-docs` (OpenAPI 3.1 JSON at `/api/v1/openapi`)
 
-- **Public Landing Page & Interactive Preview:** Marketing homepage at `/` with a live interactive sample traffic chart (auto-redirects signed-in users to `/dashboard`).
-- **Secure Authentication:** Registration, login, logout, and session checks using `bcryptjs` password hashing (72-byte UTF-8 boundary enforced, timing-equalized login) and `jose` HS256 JWTs stored in `HttpOnly`, `SameSite=Lax` cookies (24h TTL, never `localStorage`).
-- **Private Demo Workspace:** One-click **Try demo** button (`POST /api/v1/auth/demo`) creates an isolated workspace pre-populated with 10 realistic sample links and 7-day click history.
-- **Link Lifecycle (CRUD):** Create shortened URLs with optional title, category, and UTC expiration date; edit destinations/metadata or clear expiration to reactivate; delete with native `<dialog>` confirmation modal.
-- **One-Click Copy:** Clipboard copy with checkmark and toast feedback (including fallback for non-HTTPS local previews).
-- **Reliable Redirects & Atomic Tracking:** `GET /r/:shortCode` returns `302 Found` with `Cache-Control: no-store`, runs a single conditional transactional `UPDATE` guarding expiration and existence, and inserts a privacy-safe `click_events` row. `HEAD` requests never increment clicks. Missing links return `404`; expired links return `410 Gone`.
-- **Dashboard & Smart Refresh:** Overview KPIs (**Total URLs**, **Active**, **Expired**, **Total visits**), expiring-soon banner, auto-refresh timer on `nextExpiry`, and 1-minute ticking countdowns.
-- **Search, Filter, Sort & Pagination:** Server-side search (`title`, `originalUrl`, `shortCode`), status toggle (`All` / `Active` / `Expired`), category filter, expiring-soon & never-opened quick filters, 6 sort options, pagination, and URL-synced filter state.
-- **Insights, Clustering & On-Demand AI Summary:**
-  - 7-day trailing 24-hour visits bar chart (`click_events`).
-  - Exact **1D k-means clustering** (`High-traffic links`) isolating high-share links with a proportional share bar.
-  - 4 deterministic SQL insight cards (`Top 3 URLs · last 7 days`, expiring within 7 days, `Most visited · all time`, `% never opened · all time`).
-  - On-demand **AI summary** (`POST /api/v1/insights/brief`) powered by **Groq** (`qwen/qwen3.8-27b` default) sending **only aggregate counts** — never URLs, titles, or emails. Fails silently back to deterministic analytics if unset or unavailable.
-- **Built-in API Documentation:** Human-readable reference at `/api-docs` and valid OpenAPI 3.1.0 JSON spec at `/api/v1/openapi`.
-- **Self-Hosted Fonts & Responsive UI:** Local `IBM Plex Sans` & `IBM Plex Mono` `.woff2` fonts (offline-safe builds), desktop table + mobile card layout, `44px` mobile touch targets, `prefers-reduced-motion` support, and keyboard-trapped native `<dialog>` modals.
+---
+
+## Core Features
+
+- **Auth & Account Settings:** Register, login, logout, edit name, change password, and delete account (`/settings`) using `bcryptjs` + `HttpOnly` JWT cookies (24h TTL).
+- **One-Click Demo:** **Try demo** creates a private workspace with 10 sample links and 7 days of clicks.
+- **Link Management:** Create, edit (immutable short code), delete (confirmation modal), and copy short URLs with optional title, category, and UTC expiration date.
+- **Atomic Redirects & Tracking:** `GET /r/:code` returns `302 Found` (`Cache-Control: no-store`), atomically tracks visits in PostgreSQL, and returns `410` (expired) or `404` (missing). `HEAD` never counts a visit.
+- **Dashboard & Search:** Live KPIs, expiring-soon alerts, server-side search, status/category filters, 6 sort options, pagination, and URL-synced filters.
+- **Insights & Optional AI Summary:** 7-day bar chart, exact **1D k-means** high-traffic cluster, 4 deterministic SQL insight cards, and an optional on-demand **AI summary** powered by **Groq** (aggregate counts only; gracefully falls back if unset or rate-limited).
 
 ---
 
@@ -28,258 +25,191 @@ LinkPulse is a full-stack link management platform built to replace spreadsheet-
 
 ```mermaid
 flowchart TB
-    subgraph Clients["Clients"]
-        User["Authenticated User (Browser)"]
-        Visitor["External Visitor (Shared Short Link)"]
+    User["User (Browser)"] --> MW["Edge Middleware<br/>(Auth Cookie Gate)"]
+    Visitor["Visitor (Short Link)"] --> Redirect["GET / HEAD /r/:shortCode"]
+
+    subgraph App["Next.js 15 App Router"]
+        MW --> UI["UI Pages<br/>/, /login, /register, /dashboard, /settings, /api-docs"]
+        UI --> API["REST API<br/>/api/v1/auth, /links, /insights, /health, /openapi"]
+        API --> Core["Services & Guards<br/>src/services/ + src/lib/"]
+        Redirect --> Core
     end
 
-    subgraph App["LinkPulse — Next.js 15 App Router (Vercel)"]
-        direction TB
-        MW["Edge Middleware (Session Cookie Gate)"]
-
-        subgraph UI["Frontend (React 19 + TanStack Query)"]
-            Landing["/ Landing Page & Traffic Preview"]
-            AuthUI["/login & /register"]
-            Dash["/dashboard (KPIs, Table, Insights, Drawer)"]
-            Docs["/api-docs (OpenAPI 3.1 Viewer)"]
-        end
-
-        subgraph API["REST API Route Handlers (/api/v1/*)"]
-            AuthAPI["/auth/* (register, login, logout, me, demo)"]
-            LinksAPI["/links/* (CRUD, overview)"]
-            InsightsAPI["/insights & /insights/brief"]
-            HealthAPI["/health & /openapi"]
-        end
-
-        Redirect["/r/[shortCode] (GET / HEAD)"]
-
-        subgraph Core["Domain & Security Layer"]
-            Services["src/services/ (auth, links, redirect, insights, demo)"]
-            Guards["src/lib/ (auth, csrf, rate-limit, validators, logger, traffic-model)"]
-        end
-    end
-
-    subgraph External["Data & Optional AI"]
-        DB[("PostgreSQL (Neon / Supabase)<br/>via Prisma ORM")]
-        Groq["Groq Chat Completions API<br/>(Optional · Aggregate Counts Only)"]
-    end
-
-    User --> MW
-    MW --> AuthUI
-    MW --> Dash
-    User --> Landing
-    User --> Docs
-    Dash --> AuthAPI
-    Dash --> LinksAPI
-    Dash --> InsightsAPI
-    AuthUI --> AuthAPI
-
-    Visitor -->|"GET /r/:shortCode"| Redirect
-
-    AuthAPI --> Guards
-    LinksAPI --> Guards
-    InsightsAPI --> Guards
-    AuthAPI --> Services
-    LinksAPI --> Services
-    InsightsAPI --> Services
-    Redirect --> Services
-    HealthAPI --> DB
-
-    Services --> DB
-    InsightsAPI -.->|"On-demand POST /insights/brief"| Groq
+    Core --> DB[("PostgreSQL (Neon)<br/>via Prisma 6")]
+    API -.->|"Optional · aggregate counts only"| Groq["Groq API<br/>(qwen/qwen3.8-27b)"]
 ```
 
-### 2. Database Entity-Relationship Diagram
+### 2. User Workflow
+
+```mermaid
+flowchart LR
+    Start(("/")) --> Auth{"Signed in?"}
+    Auth -->|No| Entry["Register / Sign in / Try demo"]
+    Auth -->|Yes| Dash["/dashboard"]
+    Entry --> Dash
+
+    Dash --> CRUD["Create / Edit / Delete / Copy Links"]
+    Dash --> Filter["Search, Filter & Sort"]
+    Dash --> Insights["7d Chart + High-Traffic Cluster + AI Summary"]
+    Dash --> Settings["/settings (Profile, Password, Delete Account)"]
+
+    Link(("Shared Link")) --> R["GET /r/:shortCode"]
+    R -->|Active| Go["302 Redirect + Record Click"]
+    R -->|Expired| Gone["410 Expired Page"]
+    R -->|Missing| NF["404 Not Found Page"]
+```
+
+### 3. Data Flows
+
+**Atomic Redirect & Click Tracking**
+
+```mermaid
+sequenceDiagram
+    actor Visitor
+    participant Route as /r/:shortCode
+    participant DB as PostgreSQL
+
+    Visitor->>Route: GET /r/aB3x9K2
+    Route->>DB: UPDATE short_links SET visit_count = visit_count + 1<br/>WHERE short_code = $1 AND (expires_at IS NULL OR expires_at > NOW())<br/>RETURNING id, original_url
+    alt Active row updated
+        Route->>DB: INSERT INTO click_events (link_id, referrer_domain)
+        Route-->>Visitor: 302 Found (Cache-Control: no-store)
+    else 0 rows updated
+        Route->>DB: SELECT id FROM short_links WHERE short_code = $1
+        Route-->>Visitor: 410 Gone (expired) or 404 Not Found (missing)
+    end
+```
+
+**Dashboard & Insights Flow**
+1. **Auth:** Browser submits form → API validates (`Zod` + `assertSameOrigin` + rate limit) → sets `HttpOnly`, `SameSite=Lax` JWT cookie (`lp_session`).
+2. **Link CRUD:** `LinkDrawer` / `DeleteLinkDialog` → TanStack Query mutation → `/api/v1/links` → service updates PostgreSQL → invalidates `["links"]` & `["insights"]` caches.
+3. **Insights + AI Summary:** `GET /api/v1/insights` runs 5 bounded SQL queries + `segmentTraffic()` (1D k-means). Only when a user clicks **Generate** does `POST /api/v1/insights/brief` send **aggregate counts only** to Groq (no URLs, titles, or emails). If Groq is unset, rate-limited (`429`), or down, it returns `503` and all analytics keep working normally.
+
+### 4. Database Schema
 
 ```mermaid
 erDiagram
-    users ||--o{ short_links : "owns (cascade delete)"
-    short_links ||--o{ click_events : "records (cascade delete)"
+    users ||--o{ short_links : "owns (cascade)"
+    short_links ||--o{ click_events : "records (cascade)"
 
     users {
         uuid id PK
-        varchar_254 email UK "lowercased, unique"
-        varchar_255 password_hash "bcrypt cost 10"
-        varchar_100 name "nullable"
+        varchar_254 email UK
+        varchar_255 password_hash
+        varchar_100 name
         timestamptz created_at
         timestamptz updated_at
     }
 
     short_links {
         uuid id PK
-        uuid user_id FK "indexed with created_at, expires_at, visit_count"
-        varchar_16 short_code UK "Base62, 7 chars, immutable"
-        text original_url "validated http/https, max 2048"
-        varchar_120 title "nullable"
-        enum category "CAMPAIGN | DOCUMENTATION | SOCIAL | MARKETING | OTHER"
-        int visit_count "atomic increment, default 0"
-        timestamptz expires_at "nullable UTC (NULL = permanent)"
-        timestamptz last_visited_at "nullable UTC"
+        uuid user_id FK
+        varchar_16 short_code UK
+        text original_url
+        varchar_120 title
+        enum category
+        int visit_count
+        timestamptz expires_at
+        timestamptz last_visited_at
         timestamptz created_at
         timestamptz updated_at
     }
 
     click_events {
         uuid id PK
-        uuid link_id FK "indexed with visited_at DESC"
-        timestamptz visited_at "UTC, indexed"
-        varchar_255 referrer_domain "hostname only, no raw IP/PII"
+        uuid link_id FK
+        timestamptz visited_at
+        varchar_255 referrer_domain
     }
 ```
 
-**Indexes**
-- `users`: `UNIQUE(email)`
-- `short_links`: `UNIQUE(short_code)`, `(user_id, created_at DESC)`, `(user_id, expires_at)`, `(user_id, visit_count DESC)`
-- `click_events`: `(link_id, visited_at DESC)`, `(visited_at)`
-
-### 3. Atomic Redirect & Visit-Tracking Flow
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Visitor
-    participant Route as GET/HEAD /r/:shortCode
-    participant Service as resolveShortLink()
-    participant DB as PostgreSQL
-
-    Visitor->>Route: GET /r/aB3x9K2
-    Route->>Service: resolveShortLink("aB3x9K2", trackVisit: true)
-    Service->>Service: Validate Base62 format (4–16 chars)
-    Service->>DB: BEGIN TRANSACTION
-    Service->>DB: UPDATE short_links SET visit_count = visit_count + 1, last_visited_at = NOW()<br/>WHERE short_code = $1 AND (expires_at IS NULL OR expires_at > NOW())<br/>RETURNING id, original_url
-
-    alt Row updated (exists and active)
-        DB-->>Service: { id, original_url }
-        Service->>DB: INSERT INTO click_events (link_id, referrer_domain)
-        Service->>DB: COMMIT
-        Route-->>Visitor: 302 Found (Location: original_url, Cache-Control: no-store)
-    else 0 rows updated (expired or deleted/missing)
-        Service->>DB: SELECT id FROM short_links WHERE short_code = $1
-        Service->>DB: COMMIT
-        alt Row exists (expired)
-            Route-->>Visitor: 410 Gone (styled HTML page, no click recorded)
-        else Row missing
-            Route-->>Visitor: 404 Not Found (styled HTML page)
-        end
-    end
-```
-
-*(For `HEAD` requests from crawlers or uptime monitors, `trackVisit` is `false` so status headers are returned without incrementing `visit_count` or inserting into `click_events`.)*
+- **Enum `LinkCategory`:** `CAMPAIGN`, `DOCUMENTATION`, `SOCIAL`, `MARKETING`, `OTHER`.
+- **Indexes:** `users(email)`, `short_links(short_code)`, `(user_id, created_at DESC)`, `(user_id, expires_at)`, `(user_id, visit_count DESC)`, `click_events(link_id, visited_at DESC)`, `(visited_at)`.
+- **Derived status:** `ACTIVE` / `EXPIRED` is computed from `expires_at <= NOW()` so status can never go stale.
 
 ---
 
-## Key Engineering Decisions & Trade-Offs
+## API Endpoints
 
-| Decision | Choice | Why / Trade-off |
-|---|---|---|
-| **Single Next.js App vs. Split Next.js + NestJS** | Unified Next.js App Router + dedicated `src/services/` layer | Faster to ship, single Vercel deployment, zero CORS or cross-domain cookie issues, and no sleeping free-tier backend—while maintaining clean route/validation/service/DB separation. |
-| **PostgreSQL + Prisma** | Relational DB over MongoDB | Strong ownership constraints, atomic conditional updates, single-snapshot SQL KPI aggregations (`COUNT(*) FILTER`), and CTE-bounded weekly analytics. |
-| **Derived Link Status** | Compute `ACTIVE` / `EXPIRED` from `expires_at <= NOW()` | Eliminates stale status columns and cron lag; dashboard filters, KPIs, and redirects always agree. |
-| **`302 Found` (not `301`)** | Temporary redirect with `Cache-Control: no-store` | Browsers aggressively cache `301` permanently, which would bypass visit tracking, target URL edits, and expiration enforcement. |
-| **Conditional Atomic Redirect** | Single transactional `UPDATE ... WHERE expires_at > NOW()` | Prevents TOCTOU races on concurrent deletion (`500`) or post-expiry visit increments. |
-| **Hybrid Click Storage** | `visit_count` counter + `click_events` rows | O(1) table reads/sorting *plus* accurate 7-day bar chart and 1D k-means clustering. |
-| **Exact 1D k-Means Clustering** | Pure TypeScript weighted prefix-sum partition | Zero external ML library or latency; deterministically separates high-traffic links from the long tail. |
-| **On-Demand AI Summary (Groq)** | `POST /api/v1/insights/brief` (`qwen/qwen3.8-27b`) | Fast dashboard loads, no wasted LLM calls per refresh, and strict privacy allowlist (aggregate counts only). |
-| **Self-Hosted Fonts** | Local `IBM Plex Sans` & `IBM Plex Mono` `.woff2` | Zero runtime/build dependency on Google Fonts; builds succeed completely offline. |
-| **Security Defense-in-Depth** | `HttpOnly` JWT cookie + `assertSameOrigin` CSRF + HSTS/CSP + `bcrypt` 72-byte cap + timing-equalized login + recursive log redaction | Protects accounts, prevents IDOR (returns `404` for unowned IDs), blocks `javascript:`/`data:` schemes and self-redirect loops. |
-| **In-Memory Rate Limiter** | Hard-capped per-IP/user limiter | Zero extra infra for single-instance MVP/local dev. Multi-instance serverless production should swap this for Redis / Upstash Ratelimit. |
-
-### Scaling Path (Inspired by Dub.co Architecture)
-
-1. **Viral Redirect Spikes:** Add a Redis (e.g., Upstash) read-through cache for `short_code → { originalUrl, expiresAt }`.
-2. **High-Volume Analytics:** Move `click_events` ingestion to an async queue + OLAP store (e.g., ClickHouse / Tinybird).
-3. **Full-Text Search:** Add PostgreSQL `pg_trgm` GIN indexes when accounts grow beyond 100k+ links.
-4. **Multi-Instance Rate Limiting & Revocable Sessions:** Move rate limits and session revocation (`token_version` / session store) to Redis or PostgreSQL.
-5. **Team Collaboration:** Add `workspaces` and `workspace_members` tables with role-based permissions.
+| Method | Endpoint | Purpose | Auth |
+|---|---|---|---|
+| `POST` | `/api/v1/auth/register` | Create account & set session cookie | Public (10/min/IP) |
+| `POST` | `/api/v1/auth/login` | Sign in & set session cookie | Public (12/min/IP) |
+| `POST` | `/api/v1/auth/logout` | Clear session cookie | Cookie |
+| `POST` | `/api/v1/auth/demo` | Spin up private demo workspace | Public (5/min/IP) |
+| `GET` | `/api/v1/auth/me` | Get current user profile | Required |
+| `PATCH` | `/api/v1/auth/me` | Update display name & refresh cookie | Required (20/min) |
+| `DELETE` | `/api/v1/auth/me` | Delete account & cascade all data | Required (5/min) |
+| `POST` | `/api/v1/auth/change-password` | Change password (disabled for demo) | Required (6/min) |
+| `GET` | `/api/v1/links` | Search, filter, sort & paginate links | Required |
+| `POST` | `/api/v1/links` | Create short link | Required (30/min) |
+| `GET` | `/api/v1/links/overview` | Single-query KPI counters + `nextExpiry` | Required |
+| `GET` | `/api/v1/links/:id` | Get one owned link | Required |
+| `PATCH` | `/api/v1/links/:id` | Edit URL, title, category, or expiry | Required |
+| `DELETE` | `/api/v1/links/:id` | Delete link & click history | Required |
+| `GET` | `/api/v1/insights` | 7d chart, 1D k-means cluster & 4 cards | Required |
+| `POST` | `/api/v1/insights/brief` | On-demand Groq summary (counts only) | Required (10/min) |
+| `GET` | `/api/v1/health` | API + PostgreSQL health check | Public |
+| `GET` | `/api/v1/openapi` | OpenAPI 3.1.0 JSON spec | Public |
+| `GET / HEAD` | `/r/:shortCode` | Redirect (`302`), `410`, or `404` (`HEAD` untracked) | Public |
 
 ---
 
-## Assumptions
+## Codebase Map
 
-- **Single-user workspace:** Each authenticated user manages their own links.
-- **Hard delete:** Deleting a link immediately removes it and cascades its `click_events`.
-- **Duplicate original URLs allowed:** Marketing teams often shorten the same destination multiple times to track different channels or expirations separately.
-- **Immutable short codes:** Editing a link preserves its `shortCode` so already-shared links never break.
-- **UTC storage:** All timestamps are stored as `TIMESTAMPTZ` in UTC and rendered in the browser's local timezone.
-- **Privacy-minimal tracking:** Only timestamp and optional referrer hostname are recorded (no raw visitor IP addresses or full user-agent strings).
+| Layer | Key Files |
+|---|---|
+| **Pages (`src/app/`)** | `/` (landing), `/login`, `/register`, `/dashboard`, `/settings`, `/api-docs` |
+| **UI (`src/components/`)** | `Brand`, `TrafficPreview`, `Navbar`, `AuthForm`, `DemoButton`, `DashboardClient`, `OverviewCards`, `LinksToolbar`, `LinksTable`, `LinkDrawer`, `DeleteLinkDialog`, `InsightsPanel`, `TrafficNote`, `SettingsClient`, `ui/{Button, Badge, Input, Modal, Skeleton}` |
+| **Hooks (`src/hooks/`)** | `use-links.ts` (TanStack Query hooks), `use-copy-to-clipboard.ts`, `use-debounce.ts` |
+| **Services (`src/services/`)** | `auth.service.ts`, `demo.service.ts`, `links.service.ts`, `redirect.service.ts`, `insights.service.ts` |
+| **Core (`src/lib/`)** | `auth.ts`, `session-config.ts`, `csrf.ts`, `rate-limit.ts`, `validators.ts`, `short-code.ts`, `traffic-model.ts` (1D k-means), `logger.ts` (secret redaction), `api-response.ts`, `openapi.ts`, `prisma.ts`, `formatters.ts` |
+
+---
+
+## Key Decisions & Trade-Offs
+
+- **Single Next.js app vs. separate NestJS backend:** Simpler deployment, zero CORS/cookie friction, clean layering via `src/services/`.
+- **PostgreSQL + Prisma:** Strong ownership constraints, atomic conditional updates, and single-snapshot SQL KPIs.
+- **`302` instead of `301`:** Prevents browsers from permanently caching redirects and bypassing tracking, edits, or expiration.
+- **Hybrid click storage:** `visit_count` for fast table reads + `click_events` for accurate 7-day analytics and clustering.
+- **Zero-migration demo & settings:** Demo accounts use `@demo.invalid` emails so the live schema stays unchanged.
+- **Security:** `HttpOnly` JWT cookies, `assertSameOrigin` CSRF guard, CSP/HSTS headers, `bcrypt` 72-byte cap, timing-equalized login, and recursive log redaction.
+- **Post-MVP scaling path:** Swap in-memory rate limiter for Redis/Upstash, add Redis read-through cache for hot redirects, move click ingestion to ClickHouse/Tinybird, use `prisma migrate deploy`, and add DB integration/E2E tests + `demo_until` cleanup.
 
 ---
 
 ## Local Setup
 
-### Prerequisites
-- Node.js 20+ (tested on v24)
-- Docker Desktop (for local PostgreSQL) **or** a hosted PostgreSQL URL (Neon / Supabase)
-
-### Steps
-
 ```bash
-# 1. Install dependencies
 npm install
-
-# 2. Configure environment variables
-cp .env.example .env
-# Edit .env and set DATABASE_URL, AUTH_SECRET (min 32 chars), and optionally GROQ_API_KEY
-
-# 3. Start local PostgreSQL (skip if using Neon/Supabase)
-docker compose up -d
-
-# 4. Push schema & seed demo data
+cp .env.example .env      # Set DATABASE_URL, AUTH_SECRET (32+ chars), optional GROQ_API_KEY
+docker compose up -d      # Skip if using Neon / Supabase
 npx prisma db push
 npm run db:seed
-
-# 5. Start the development server
 npm run dev
 ```
 
-Open **http://localhost:3000**.
+Open **http://localhost:3000** and click **Try demo** (or sign in with `demo@linkpulse.app` / `DemoPass123!`).
 
-### Demo Access
-- Click **Try demo** on `/` or `/login` for a fresh private workspace with 10 sample links, **or**
-- Sign in with seeded credentials: **`demo@linkpulse.app`** / **`DemoPass123!`**
+### Environment Variables
 
----
-
-## Environment Variables
-
-| Variable | Required | Description |
+| Variable | Required | Purpose |
 |---|---|---|
-| `DATABASE_URL` | Yes | PostgreSQL connection string (use pooled URL on Neon/Supabase) |
-| `AUTH_SECRET` | Yes (prod) | Random secret, minimum 32 characters (`openssl rand -base64 32`) |
-| `NEXT_PUBLIC_APP_URL` | Yes (prod) | Canonical public URL with no trailing slash (e.g., `https://your-app.vercel.app`) |
-| `GROQ_API_KEY` | Optional | Enables the on-demand **AI summary** button in Insights |
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
+| `AUTH_SECRET` | Yes (prod) | Random string, min 32 chars |
+| `NEXT_PUBLIC_APP_URL` | Yes (prod) | Public app URL, no trailing slash (set as **Config** on Vercel) |
+| `GROQ_API_KEY` | Optional | Enables the on-demand **AI summary** button |
 | `GROQ_MODEL` | Optional | Defaults to `qwen/qwen3.8-27b` |
-| `NEXT_PUBLIC_DEMO_MODE` | Optional | Set to `"false"` to disable the **Try demo** button (enabled by default for assessment reviews) |
-| `ALLOW_INSECURE_COOKIE` | Optional | Set to `"true"` **only** when running `next start` locally over plain HTTP |
+| `NEXT_PUBLIC_DEMO_MODE` | Optional | Set to `"false"` to hide **Try demo** |
+| `ALLOW_INSECURE_COOKIE` | Optional | `"true"` only for local HTTP `next start` |
 
----
+### Scripts
 
-## Scripts
-
-| Command | Description |
-|---|---|
-| `npm run dev` | Start Next.js dev server |
-| `npm run build` | Generate Prisma client and build production bundle (offline-safe) |
-| `npm run typecheck` | Run TypeScript strict type checking |
-| `npm run lint` | Run ESLint |
-| `npm test` | Run Vitest unit tests (26 tests) |
-| `npm run db:seed` | Seed demo account with sample campaign/docs/expired links |
-
----
-
-## Deploying to Vercel
-
-1. Provision a PostgreSQL database on [Neon](https://neon.tech) or [Supabase](https://supabase.com) and copy the pooled connection string.
-2. Push this repository to GitHub and import it into [Vercel](https://vercel.com).
-3. Add environment variables in **Vercel → Project Settings → Environment Variables**:
-   - `DATABASE_URL`
-   - `AUTH_SECRET` (random 32+ char string)
-   - `NEXT_PUBLIC_APP_URL` (your exact Vercel domain, no trailing slash)
-   - `GROQ_API_KEY` *(optional, enables on-demand AI summary)*
-4. Push the schema (and optionally seed):
-   ```powershell
-   $env:DATABASE_URL="<prod-url>"
-   npx prisma db push
-   npm run db:seed
-   ```
-5. Redeploy if you changed `NEXT_PUBLIC_APP_URL`, then verify `/api/v1/health` returns `{ "status": "ok", "database": "connected" }`.
+```bash
+npm run dev         # Development server
+npm run build       # Prisma generate + production build (offline-safe fonts)
+npm run typecheck   # TypeScript check
+npm run lint        # ESLint
+npm test            # Vitest unit tests (32 tests / 5 files)
+```

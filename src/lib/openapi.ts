@@ -428,6 +428,35 @@ export const OPENAPI_SPEC = {
         },
       },
     },
+    "/insights/brief": {
+      post: {
+        tags: ["Insights"],
+        summary:
+          "Generate an on-demand AI summary via Groq using aggregate counts only (never URLs, titles, or account details)",
+        security: [{ cookieAuth: [] }],
+        responses: {
+          "200": {
+            description: "Generated summary text and timestamp",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    text: { type: "string" },
+                    generatedAt: { type: "string", format: "date-time" },
+                  },
+                  required: ["text", "generatedAt"],
+                },
+              },
+            },
+          },
+          "401": { description: "Unauthorized" },
+          "403": { description: "CSRF / origin rejected" },
+          "429": { description: "Rate limit exceeded" },
+          "503": { description: "AI summary unavailable (missing key, quota exhausted, or upstream error)" },
+        },
+      },
+    },
     "/health": {
       get: {
         tags: ["Health"],
