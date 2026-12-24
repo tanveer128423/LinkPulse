@@ -257,6 +257,7 @@ export async function getUserOverview(userId: string): Promise<OverviewStats> {
       expired_urls: bigint;
       expiring_soon: bigint;
       total_visits: bigint;
+      next_expiry: Date | null;
     }>
   >`
     SELECT
@@ -267,7 +268,8 @@ export async function getUserOverview(userId: string): Promise<OverviewStats> {
           AND expires_at > NOW()
           AND expires_at <= NOW() + INTERVAL '7 days'
       )::bigint AS expiring_soon,
-      COALESCE(SUM(visit_count), 0)::bigint AS total_visits
+      COALESCE(SUM(visit_count), 0)::bigint AS total_visits,
+      MIN(expires_at) FILTER (WHERE expires_at IS NOT NULL AND expires_at > NOW()) AS next_expiry
     FROM short_links
     WHERE user_id = ${userId}::uuid
   `;
@@ -277,6 +279,7 @@ export async function getUserOverview(userId: string): Promise<OverviewStats> {
   const expiredUrls = Number(row?.expired_urls ?? 0n);
   const expiringWithin7Days = Number(row?.expiring_soon ?? 0n);
   const totalVisits = Number(row?.total_visits ?? 0n);
+  const nextExpiry = row?.next_expiry ? new Date(row.next_expiry).toISOString() : null;
 
   return {
     totalUrls,
@@ -284,5 +287,6 @@ export async function getUserOverview(userId: string): Promise<OverviewStats> {
     expiredUrls,
     expiringWithin7Days,
     totalVisits,
+    nextExpiry,
   };
 }

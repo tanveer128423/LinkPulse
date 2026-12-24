@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { formatNumber } from "@/lib/formatters";
 import { logger } from "@/lib/logger";
+import { segmentTraffic } from "@/lib/traffic-model";
 import type { InsightItem, InsightsResponse } from "@/types";
 
 export interface RawInsightsInput {
@@ -49,7 +50,7 @@ export function buildInsightItems(input: RawInsightsInput): InsightItem[] {
       type: "traffic",
       severity: "info",
       metric: `${sharePercent}%`,
-      title: `Top ${linkLabel} drove this week's traffic`,
+      title: `Top ${linkLabel} · last 7 days`,
       message: `${sharePercent}% of your ${formatNumber(input.weeklyTotalClicks)} visits in the last 7 days came from ${linkLabel}.`,
       actionLabel: "View all-time top",
       actionQuery: { sortBy: "visitCount", sortOrder: "desc", status: "all" },
@@ -61,7 +62,7 @@ export function buildInsightItems(input: RawInsightsInput): InsightItem[] {
       severity: "neutral",
       metric: "0",
       title: "Quiet week so far",
-      message: "No visits have been recorded in the last 7 days. Share a short link to start collecting traffic data.",
+      message: "No visits recorded in the last 7 days. Share a short link to start collecting data.",
       actionLabel: null,
       actionQuery: null,
     });
@@ -101,7 +102,7 @@ export function buildInsightItems(input: RawInsightsInput): InsightItem[] {
       type: "highlight",
       severity: "positive",
       metric: formatNumber(input.topLink.visitCount),
-      title: "Top-performing link",
+      title: "Most visited · all time",
       message: `${label} leads your workspace with ${formatNumber(input.topLink.visitCount)} total visits.`,
       actionLabel: "View top links",
       actionQuery: { sortBy: "visitCount", sortOrder: "desc", status: "all" },
@@ -127,8 +128,8 @@ export function buildInsightItems(input: RawInsightsInput): InsightItem[] {
     type: "cleanup",
     severity: unusedPercent >= 40 ? "warning" : "neutral",
     metric: `${unusedPercent}%`,
-    title: `${unusedPercent}% of URLs never opened`,
-    message: `${formatNumber(input.neverOpenedCount)} of ${formatNumber(input.totalUrls)} ${unusedLabel} received 0 visits so far.`,
+    title: `${unusedPercent}% never opened · all time`,
+    message: `${formatNumber(input.neverOpenedCount)} of ${formatNumber(input.totalUrls)} ${unusedLabel} no recorded visits.`,
     actionLabel: input.neverOpenedCount > 0 ? "Review unused" : null,
     actionQuery:
       input.neverOpenedCount > 0
@@ -140,52 +141,72 @@ export function buildInsightItems(input: RawInsightsInput): InsightItem[] {
 }
 
 /**
- * Optional LLM narration layer (only invoked when GEMINI_API_KEY is configured).
- * Always fails safely back to deterministic analytics without blocking the dashboard.
+ * Privacy-safe allowlist sent to Groq on demand.
+ * Never transmits destination URLs, titles, short codes, emails, or user IDs.
  */
-async function generateOptionalAiSummary(items: InsightItem[]): Promise<string | null> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey || items.length === 0) return null;
+export function buildBriefPayload(report: InsightsResponse) {
+  return {
+    rollingDailyVisitsOldestFirst: report.dailyVisits,
+    totalLinks: report.linkCount,
+    expiringInSevenDays: report.expiringCount,
+    neverOpenedLinks: report.unusedCount,
+    highTrafficGroup: report.segment,
+  };
+}
 
-  try {
-    const facts = items.map((item) => `- ${item.title}: ${item.message}`).join("\n");
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.timeout(3500),
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                {
-                  text: `Write a single concise, practical 1-sentence marketing summary (max 28 words) strictly based on these verified link metrics. Do not invent numbers:\n${facts}`,
-                },
-              ],
-            },
-          ],
-          generationConfig: { maxOutputTokens: 80, temperature: 0.2 },
-        }),
-      },
-    );
-
-    if (!response.ok) return null;
-    const data = (await response.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    return text && text.length > 0 ? text : null;
-  } catch (error) {
-    logger.warn("InsightsService", "Optional AI summary failed; falling back to analytics only", {
-      error,
-    });
-    return null;
+export async function generateGroqBrief(report: InsightsResponse): Promise<string> {
+  const apiKey = process.env.GROQ_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error("Groq API key is not configured.");
   }
+
+  const model = process.env.GROQ_MODEL?.trim() || "qwen/qwen3.8-27b";
+  const payload = buildBriefPayload(report);
+
+  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    signal: AbortSignal.timeout(8000),
+    body: JSON.stringify({
+      model,
+      temperature: 0.2,
+      max_tokens: 180,
+      messages: [
+        {
+          role: "system",
+          content:
+            "Write a short, practical link-management recommendation in plain English (1-2 sentences, max 40 words). Use only the provided aggregate counts. Give one clear observation and one concrete next step. No markdown, URLs, exclamation marks, hype words, or invented numbers.",
+        },
+        {
+          role: "user",
+          content: JSON.stringify(payload),
+        },
+      ],
+    }),
+  });
+
+  if (!response.ok) {
+    logger.warn("InsightsService", "Groq brief request failed", { status: response.status });
+    throw new Error("AI summary is temporarily unavailable.");
+  }
+
+  const data = (await response.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const text = data.choices?.[0]?.message?.content?.trim();
+  if (!text) {
+    throw new Error("AI summary returned an empty response.");
+  }
+
+  return text;
 }
 
 export async function getUserInsights(userId: string): Promise<InsightsResponse> {
-  const [linkStatsRows, topLink, weeklyRows] = await Promise.all([
+  const [linkStatsRows, topLink, weeklyRows, dailyRows, histogramRows] = await Promise.all([
     prisma.$queryRaw<
       Array<{ total_urls: bigint; never_opened: bigint; expiring_soon: bigint }>
     >`
@@ -205,7 +226,7 @@ export async function getUserInsights(userId: string): Promise<InsightsResponse>
       orderBy: [{ visitCount: "desc" }, { createdAt: "desc" }],
       select: { title: true, shortCode: true, visitCount: true },
     }),
-    // Aggregate inside PostgreSQL (bounded result of 1 row instead of loading every linkId into memory)
+    // Aggregate inside PostgreSQL (bounded 1-row result)
     prisma.$queryRaw<
       Array<{ total_clicks: bigint; top_three_clicks: bigint; top_three_count: bigint }>
     >`
@@ -228,30 +249,74 @@ export async function getUserInsights(userId: string): Promise<InsightsResponse>
         COALESCE((SELECT SUM(clicks) FROM top_three), 0)::bigint AS top_three_clicks,
         (SELECT COUNT(*) FROM top_three)::bigint AS top_three_count
     `,
+    // 7 trailing 24-hour buckets (index 0 = 6..7 days ago, index 6 = last 24h)
+    prisma.$queryRaw<Array<{ bucket: number; clicks: bigint }>>`
+      SELECT
+        LEAST(6, GREATEST(0, 6 - FLOOR(EXTRACT(EPOCH FROM (NOW() - ce.visited_at)) / 86400)::int)) AS bucket,
+        COUNT(*)::bigint AS clicks
+      FROM click_events ce
+      INNER JOIN short_links sl ON sl.id = ce.link_id
+      WHERE sl.user_id = ${userId}::uuid
+        AND ce.visited_at >= NOW() - INTERVAL '7 days'
+      GROUP BY bucket
+    `,
+    // Compressed visit-frequency histogram for exact 1D k-means clustering
+    prisma.$queryRaw<Array<{ visits: bigint; links: bigint }>>`
+      WITH weekly_by_link AS (
+        SELECT ce.link_id, COUNT(*)::bigint AS visits
+        FROM click_events ce
+        INNER JOIN short_links sl ON sl.id = ce.link_id
+        WHERE sl.user_id = ${userId}::uuid
+          AND ce.visited_at >= NOW() - INTERVAL '7 days'
+        GROUP BY ce.link_id
+      )
+      SELECT visits, COUNT(*)::bigint AS links
+      FROM weekly_by_link
+      GROUP BY visits
+    `,
   ]);
+
+  const dailyVisits = [0, 0, 0, 0, 0, 0, 0];
+  for (const row of dailyRows) {
+    if (row.bucket >= 0 && row.bucket < 7) {
+      dailyVisits[row.bucket] = Number(row.clicks);
+    }
+  }
+
+  const segment = segmentTraffic(
+    histogramRows.map((row) => ({
+      visits: Number(row.visits),
+      links: Number(row.links),
+    })),
+  );
 
   const linkStats = linkStatsRows[0];
   const weekly = weeklyRows[0];
 
+  const linkCount = Number(linkStats?.total_urls ?? 0n);
+  const unusedCount = Number(linkStats?.never_opened ?? 0n);
+  const expiringCount = Number(linkStats?.expiring_soon ?? 0n);
+
   const items = buildInsightItems({
-    totalUrls: Number(linkStats?.total_urls ?? 0n),
-    neverOpenedCount: Number(linkStats?.never_opened ?? 0n),
-    expiringWithin7Days: Number(linkStats?.expiring_soon ?? 0n),
+    totalUrls: linkCount,
+    neverOpenedCount: unusedCount,
+    expiringWithin7Days: expiringCount,
     topLink,
     weeklyTotalClicks: Number(weekly?.total_clicks ?? 0n),
     topThreeWeeklyClicks: Number(weekly?.top_three_clicks ?? 0n),
     topThreeWeeklyLinkCount: Number(weekly?.top_three_count ?? 0n),
   });
 
-  const summary =
-    Number(linkStats?.total_urls ?? 0n) > 0
-      ? await generateOptionalAiSummary(items)
-      : null;
-
   return {
     generatedAt: new Date().toISOString(),
-    source: summary ? "analytics+ai" : "analytics",
-    summary,
+    source: "analytics",
+    summary: null,
+    dailyVisits,
+    linkCount,
+    expiringCount,
+    unusedCount,
+    segment,
+    canGenerateBrief: Boolean(process.env.GROQ_API_KEY?.trim()) && linkCount > 0,
     items,
   };
 }

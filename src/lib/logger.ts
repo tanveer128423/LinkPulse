@@ -18,6 +18,8 @@ const SENSITIVE_KEYS = new Set([
   "secret",
   "apikey",
   "api_key",
+  "groqkey",
+  "groq_api_key",
   "geminikey",
   "auth_secret",
 ]);

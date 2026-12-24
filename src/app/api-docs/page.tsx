@@ -41,7 +41,7 @@ export default async function ApiDocsPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#fafafa]">
+    <div className="workspace min-h-screen bg-[#f2f0e9]">
       <Navbar
         user={
           session
@@ -66,7 +66,7 @@ export default async function ApiDocsPage() {
             href="/api/v1/openapi"
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-lg border border-black/10 bg-white px-3 py-1.5 font-mono text-xs font-medium text-[#0f766e] hover:bg-[#fafafa]"
+            className="rounded-lg border border-black/10 bg-white px-3 py-1.5 font-mono text-xs font-medium text-[#0b3048] hover:bg-[#fafafa]"
           >
             OpenAPI 3.1 JSON
           </a>
@@ -76,7 +76,7 @@ export default async function ApiDocsPage() {
           <h2 className="text-sm font-medium text-[#171717]">Public redirect</h2>
           <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-black/8 bg-[#fafafa] px-4 py-3 text-sm">
             <Badge tone="emerald">GET / HEAD</Badge>
-            <code className="font-mono text-xs font-medium text-[#0f766e]">/r/:shortCode</code>
+            <code className="font-mono text-xs font-medium text-[#0b3048]">/r/:shortCode</code>
             <span className="text-xs text-[#525252]">
               Returns <code className="font-mono">302</code> with{" "}
               <code className="font-mono">Cache-Control: no-store</code>, tracks visits on{" "}

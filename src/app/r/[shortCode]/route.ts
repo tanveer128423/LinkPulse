@@ -39,8 +39,8 @@ function renderStatusPage(options: {
         align-items: center;
         justify-content: center;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        background: #fafafa;
-        color: #171717;
+        background: #f2f0e9;
+        color: #0b3048;
         padding: 24px;
       }
       .card {
@@ -80,14 +80,14 @@ function renderStatusPage(options: {
         display: inline-block;
         padding: 10px 18px;
         border-radius: 10px;
-        background: #171717;
-        color: #ffffff;
+        background: #0b3048;
+        color: #f2f0e9;
         font-size: 14px;
         font-weight: 500;
         text-decoration: none;
       }
       a:hover {
-        background: #2a2a2a;
+        background: #194b6b;
       }
     </style>
   </head>

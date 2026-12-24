@@ -1,16 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Navbar } from "@/components/layout/navbar";
+import { useQueryClient } from "@tanstack/react-query";
+import { CalendarClock, RefreshCw } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { DeleteLinkDialog } from "@/components/dashboard/delete-link-dialog";
 import { InsightsPanel } from "@/components/dashboard/insights-panel";
 import { LinkDrawer } from "@/components/dashboard/link-drawer";
 import { LinksTable } from "@/components/dashboard/links-table";
 import { LinksToolbar } from "@/components/dashboard/links-toolbar";
 import { OverviewCards } from "@/components/dashboard/overview-cards";
+import { Navbar } from "@/components/layout/navbar";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useCurrentUser, useInsights, useLinks, useOverview } from "@/hooks/use-links";
+import { MAX_URL_LENGTH } from "@/lib/validators";
 import type {
   AuthUser,
   InsightActionQuery,
@@ -40,13 +43,12 @@ function parseInitialFilters(sp: URLSearchParams): LinkQueryFilters {
   const limit = Number(sp.get("limit"));
 
   return {
-    search: sp.get("search") ?? "",
+    search: (sp.get("search") ?? "").slice(0, MAX_URL_LENGTH),
     status: status === "active" || status === "expired" ? status : "all",
-    expiringSoon: sp.get("expiringSoon") === "true",
+    expiringSoon: status !== "expired" && sp.get("expiringSoon") === "true",
     neverOpened: sp.get("neverOpened") === "true",
     category:
-      category &&
-      ["CAMPAIGN", "DOCUMENTATION", "SOCIAL", "MARKETING", "OTHER"].includes(category)
+      category && ["CAMPAIGN", "DOCUMENTATION", "SOCIAL", "MARKETING", "OTHER"].includes(category)
         ? (category as LinkCategory)
         : "all",
     sortBy:
@@ -54,13 +56,13 @@ function parseInitialFilters(sp: URLSearchParams): LinkQueryFilters {
         ? sortBy
         : "createdAt",
     sortOrder: sortOrder === "asc" || sortOrder === "desc" ? sortOrder : "desc",
-    page: Number.isInteger(page) && page >= 1 ? page : 1,
+    page: Number.isInteger(page) && page >= 1 && page <= 1_000_000 ? page : 1,
     limit: [10, 20, 50].includes(limit) ? limit : 10,
   };
 }
 
 export function DashboardClient({ initialUser }: { initialUser: AuthUser }) {
-  const router = useRouter();
+  const queryClient = useQueryClient();
   const searchParams = useSearchParams();
 
   const [filters, setFilters] = useState<LinkQueryFilters>(() =>
@@ -75,7 +77,7 @@ export function DashboardClient({ initialUser }: { initialUser: AuthUser }) {
 
   const effectiveFilters: LinkQueryFilters = {
     ...filters,
-    search: debouncedSearch.trim(),
+    search: searchInput ? debouncedSearch.trim() : "",
   };
 
   const userQuery = useCurrentUser();
@@ -83,7 +85,30 @@ export function DashboardClient({ initialUser }: { initialUser: AuthUser }) {
   const insightsQuery = useInsights();
   const linksQuery = useLinks(effectiveFilters);
 
-  // Sync filters to URL query string so filtered views survive refresh/sharing
+  const refresh = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ["links"] });
+    void queryClient.invalidateQueries({ queryKey: ["insights"] });
+  }, [queryClient]);
+
+  // Automatically refresh once the next scheduled expiration timestamp passes
+  const nextExpiry = overviewQuery.data?.nextExpiry;
+  useEffect(() => {
+    if (!nextExpiry) return;
+    const wait = Math.min(2_000_000_000, Math.max(1000, Date.parse(nextExpiry) - Date.now() + 150));
+    const timer = setTimeout(refresh, wait);
+    return () => clearTimeout(timer);
+  }, [refresh, nextExpiry, overviewQuery.dataUpdatedAt]);
+
+  // Reset to page 1 only when the debounced search query actually changes (preserves ?page=2 on refresh)
+  const prevSearchRef = useRef(debouncedSearch);
+  useEffect(() => {
+    if (prevSearchRef.current !== debouncedSearch) {
+      prevSearchRef.current = debouncedSearch;
+      setFilters((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
+    }
+  }, [debouncedSearch]);
+
+  // Sync filters to URL query string instantly without triggering Next.js router navigations
   useEffect(() => {
     const params = new URLSearchParams();
     if (effectiveFilters.search) params.set("search", effectiveFilters.search);
@@ -97,7 +122,7 @@ export function DashboardClient({ initialUser }: { initialUser: AuthUser }) {
     if (effectiveFilters.limit !== 10) params.set("limit", String(effectiveFilters.limit));
 
     const qs = params.toString();
-    router.replace(qs ? `/dashboard?${qs}` : "/dashboard", { scroll: false });
+    window.history.replaceState(null, "", qs ? `/dashboard?${qs}` : "/dashboard");
   }, [
     effectiveFilters.search,
     effectiveFilters.status,
@@ -108,17 +133,7 @@ export function DashboardClient({ initialUser }: { initialUser: AuthUser }) {
     effectiveFilters.sortOrder,
     effectiveFilters.page,
     effectiveFilters.limit,
-    router,
   ]);
-
-  // Reset to page 1 only when the debounced search query actually changes (preserves ?page=2 on refresh)
-  const prevSearchRef = useRef(debouncedSearch);
-  useEffect(() => {
-    if (prevSearchRef.current !== debouncedSearch) {
-      prevSearchRef.current = debouncedSearch;
-      setFilters((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
-    }
-  }, [debouncedSearch]);
 
   const updateFilters = useCallback((patch: Partial<LinkQueryFilters>) => {
     setFilters((prev) => ({ ...prev, ...patch }));
@@ -169,20 +184,36 @@ export function DashboardClient({ initialUser }: { initialUser: AuthUser }) {
   const displayUser = userQuery.data ?? initialUser;
 
   return (
-    <div className="min-h-screen bg-[#fafafa]">
+    <div className="workspace min-h-screen bg-[#f2f0e9]">
       <Navbar user={displayUser} onCreateClick={openCreateDrawer} />
 
       <main className="mx-auto max-w-[1440px] space-y-6 px-4 py-6 sm:px-6 lg:px-8 animate-content-enter">
-        <div className="flex items-baseline justify-between gap-4">
-          <h1 className="text-[24px] font-medium leading-tight tracking-[-0.015em] text-[#171717]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1
+            tabIndex={-1}
+            id="workspace-title"
+            className="text-[28px] font-semibold tracking-tight text-[#0b3048]"
+          >
             Links
           </h1>
-          {linksQuery.data ? (
-            <span className="font-mono text-xs text-[#737373] tabular-nums">
-              {linksQuery.data.meta.totalItems}{" "}
-              {linksQuery.data.meta.totalItems === 1 ? "link" : "links"}
-            </span>
-          ) : null}
+          <div className="flex items-center gap-5 text-sm font-medium text-[#0b3048]">
+            <a href="#insights" className="hover:underline underline-offset-4">
+              Insights
+            </a>
+            <button
+              type="button"
+              onClick={refresh}
+              disabled={overviewQuery.isFetching}
+              className="inline-flex cursor-pointer items-center gap-2 py-2 hover:text-[#194b6b] disabled:opacity-50"
+            >
+              <RefreshCw
+                size={15}
+                strokeWidth={1.75}
+                className={overviewQuery.isFetching ? "animate-spin" : ""}
+              />
+              Refresh
+            </button>
+          </div>
         </div>
 
         <OverviewCards
@@ -190,10 +221,33 @@ export function DashboardClient({ initialUser }: { initialUser: AuthUser }) {
           isLoading={overviewQuery.isLoading}
           isError={overviewQuery.isError}
           onRetry={() => overviewQuery.refetch()}
-          onSelectStatus={(status) =>
-            updateFilters({ status, expiringSoon: false, neverOpened: false, page: 1 })
-          }
+          onSelectStatus={(status) => applyInsightAction({ status })}
         />
+
+        {!!overviewQuery.data?.expiringWithin7Days && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#e9e8f8] px-4 py-3 text-sm text-[#0b3048]">
+            <CalendarClock size={17} strokeWidth={1.6} />
+            <span>
+              {overviewQuery.data.expiringWithin7Days}{" "}
+              {overviewQuery.data.expiringWithin7Days === 1 ? "link expires" : "links expire"} in
+              the next 7 days.
+            </span>
+            <button
+              type="button"
+              className="ml-auto cursor-pointer font-semibold underline underline-offset-4 hover:text-[#194b6b]"
+              onClick={() =>
+                applyInsightAction({
+                  status: "active",
+                  expiringSoon: true,
+                  sortBy: "expiresAt",
+                  sortOrder: "asc",
+                })
+              }
+            >
+              Review links
+            </button>
+          </div>
+        )}
 
         <section
           id="links-section"
@@ -207,6 +261,18 @@ export function DashboardClient({ initialUser }: { initialUser: AuthUser }) {
             onUpdateFilters={updateFilters}
             onResetFilters={resetFilters}
           />
+
+          {hasActiveFilters ? (
+            <p role="status" className="text-sm text-[#525252]">
+              {linksQuery.isFetching
+                ? "Filtering…"
+                : linksQuery.data
+                  ? linksQuery.data.meta.totalItems === 1
+                    ? "1 matching link"
+                    : `${linksQuery.data.meta.totalItems} matching links`
+                  : ""}
+            </p>
+          ) : null}
 
           <LinksTable
             data={linksQuery.data}

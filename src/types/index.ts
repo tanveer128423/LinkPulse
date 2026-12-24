@@ -46,6 +46,7 @@ export interface OverviewStats {
   expiredUrls: number;
   expiringWithin7Days: number;
   totalVisits: number;
+  nextExpiry: string | null;
 }
 
 export type InsightType = "traffic" | "expiration" | "highlight" | "cleanup";
@@ -70,10 +71,24 @@ export interface InsightItem {
   actionQuery: InsightActionQuery | null;
 }
 
+export interface TrafficSegment {
+  links: number;
+  visitedLinks: number;
+  visits: number;
+  total: number;
+  minimum: number;
+}
+
 export interface InsightsResponse {
   generatedAt: string;
   source: "analytics" | "analytics+ai";
   summary: string | null;
+  dailyVisits: number[];
+  linkCount: number;
+  expiringCount: number;
+  unusedCount: number;
+  segment: TrafficSegment | null;
+  canGenerateBrief: boolean;
   items: InsightItem[];
 }
 

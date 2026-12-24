@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useReducer } from "react";
 import {
   AlertCircle,
   Check,
@@ -42,9 +43,9 @@ interface LinksTableProps {
 }
 
 function StatusCell({ link }: { link: LinkDto }) {
-  if (link.status === "EXPIRED") {
+  if (link.status === "EXPIRED" || (link.expiresAt && Date.parse(link.expiresAt) <= Date.now())) {
     return (
-      <span className="inline-flex items-center gap-2 text-xs font-medium text-[#b91c1c]">
+      <span className="inline-flex items-center gap-2 text-sm font-medium text-[#b91c1c]">
         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#b91c1c]" />
         Expired
       </span>
@@ -52,12 +53,12 @@ function StatusCell({ link }: { link: LinkDto }) {
   }
   return (
     <div className="flex flex-col items-start gap-1">
-      <span className="inline-flex items-center gap-2 text-xs font-medium text-[#15803d]">
-        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#15803d]" />
+      <span className="inline-flex items-center gap-2 text-sm font-medium text-[#246137]">
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#246137]" />
         Active
       </span>
       {link.isExpiringSoon && link.expiresAt ? (
-        <span className="pl-3.5 font-mono text-[11px] text-[#b45309]">
+        <span className="pl-3.5 font-mono text-xs text-[#b45309]">
           {formatRelativeCountdown(link.expiresAt)}
         </span>
       ) : null}
@@ -81,11 +82,20 @@ export function LinksTable({
 }: LinksTableProps) {
   const { copiedKey, copy } = useCopyToClipboard();
 
+  // Keep relative expiration countdowns fresh every minute
+  const [, tick] = useReducer((n: number) => n + 1, 0);
+  const hasCountdown = data?.data.some((link) => link.isExpiringSoon);
+  useEffect(() => {
+    if (!hasCountdown) return;
+    const timer = setInterval(tick, 60_000);
+    return () => clearInterval(timer);
+  }, [hasCountdown]);
+
   if (isError) {
     return (
       <div className="flex flex-col items-center justify-center rounded-xl border border-[#b91c1c]/20 bg-[#fef2f2] px-6 py-12 text-center">
         <AlertCircle className="h-6 w-6 text-[#b91c1c]" strokeWidth={1.5} />
-        <h3 className="mt-3 text-sm font-medium text-[#171717]">Unable to load links</h3>
+        <h3 className="mt-3 text-sm font-medium text-[#0b3048]">Unable to load links</h3>
         <p className="mt-1 text-xs text-[#525252]">Check your connection and try again.</p>
         <Button variant="secondary" size="sm" onClick={onRetry} className="mt-4">
           Retry
@@ -122,7 +132,7 @@ export function LinksTable({
       return (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-black/12 bg-[#fafafa] px-6 py-12 text-center">
           <SearchX className="h-6 w-6 text-[#737373]" strokeWidth={1.5} />
-          <h3 className="mt-3 text-sm font-medium text-[#171717]">No matching links</h3>
+          <h3 className="mt-3 text-sm font-medium text-[#0b3048]">No matching links</h3>
           <p className="mt-1 max-w-sm text-xs text-[#737373]">
             Adjust the search term, status, or category filter to see results.
           </p>
@@ -136,7 +146,7 @@ export function LinksTable({
     return (
       <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-black/12 bg-[#fafafa] px-6 py-16 text-center">
         <Link2 className="h-6 w-6 text-[#737373]" strokeWidth={1.5} />
-        <h3 className="mt-3 text-sm font-medium text-[#171717]">No links yet</h3>
+        <h3 className="mt-3 text-sm font-medium text-[#0b3048]">No links yet</h3>
         <p className="mt-1 max-w-sm text-xs text-[#737373]">
           Create a short URL to configure optional expiration and track visits.
         </p>
@@ -154,7 +164,7 @@ export function LinksTable({
   return (
     <div className={`transition-opacity duration-150 ${isFetching ? "opacity-60" : "opacity-100"}`}>
       {/* Desktop Table */}
-      <div className="hidden overflow-x-auto md:block">
+      <div className="hidden overflow-x-auto lg:block">
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className="border-y border-black/8 text-xs font-medium text-[#737373]">
@@ -167,7 +177,7 @@ export function LinksTable({
               <th className="py-3 pl-4 pr-2 text-right font-medium">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-black/6 text-[13px]">
+          <tbody className="divide-y divide-black/6 text-sm">
             {links.map((link) => {
               const isCopied = copiedKey === link.id;
               return (
@@ -179,12 +189,10 @@ export function LinksTable({
                     <div className="flex flex-col gap-1">
                       <div className="flex items-center gap-2">
                         {link.title ? (
-                          <span className="truncate font-medium text-[#171717]">
-                            {link.title}
-                          </span>
+                          <span className="truncate font-medium text-[#0b3048]">{link.title}</span>
                         ) : null}
                         {link.category ? (
-                          <span className="shrink-0 font-mono text-[11px] text-[#737373]">
+                          <span className="shrink-0 font-mono text-xs text-[#737373]">
                             {CATEGORY_LABELS[link.category]}
                           </span>
                         ) : null}
@@ -194,7 +202,7 @@ export function LinksTable({
                         target="_blank"
                         rel="noopener noreferrer"
                         title={link.originalUrl}
-                        className="inline-flex max-w-full items-center gap-1 truncate text-xs text-[#737373] transition-colors duration-150 hover:text-[#171717]"
+                        className="inline-flex max-w-full items-center gap-1 truncate text-xs text-[#737373] transition-colors duration-150 hover:text-[#0b3048]"
                       >
                         <span className="truncate">{truncateUrl(link.originalUrl, 44)}</span>
                         <ExternalLink
@@ -210,7 +218,7 @@ export function LinksTable({
                       href={link.shortUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-mono text-xs font-medium text-[#0f766e] hover:underline"
+                      className="font-mono text-sm font-medium text-[#0b3048] hover:underline"
                       title={link.shortUrl}
                     >
                       /r/{link.shortCode}
@@ -221,19 +229,19 @@ export function LinksTable({
                     <StatusCell link={link} />
                   </td>
 
-                  <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-[13px] font-medium text-[#171717] tabular-nums">
+                  <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-sm font-medium text-[#0b3048] tabular-nums">
                     {formatNumber(link.visitCount)}
                   </td>
 
                   <td
-                    className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[#525252]"
+                    className="whitespace-nowrap px-4 py-3 text-sm text-[#525252]"
                     title={formatDateTime(link.createdAt)}
                   >
                     {formatShortDate(link.createdAt)}
                   </td>
 
                   <td
-                    className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[#525252]"
+                    className="whitespace-nowrap px-4 py-3 text-sm text-[#525252]"
                     title={link.expiresAt ? formatDateTime(link.expiresAt) : "Never expires"}
                   >
                     {link.expiresAt ? (
@@ -245,7 +253,6 @@ export function LinksTable({
                     )}
                   </td>
 
-                  {/* Single Copy action (duplicate inline copy icon removed) */}
                   <td className="whitespace-nowrap py-3 pl-4 pr-2 text-right">
                     <div className="inline-flex items-center justify-end gap-1">
                       <Button
@@ -256,7 +263,7 @@ export function LinksTable({
                         title="Copy short URL"
                       >
                         {isCopied ? (
-                          <Check className="h-4 w-4 text-[#15803d]" strokeWidth={1.75} />
+                          <Check className="h-4 w-4 text-[#246137]" strokeWidth={1.75} />
                         ) : (
                           <Copy className="h-4 w-4" strokeWidth={1.5} />
                         )}
@@ -290,7 +297,7 @@ export function LinksTable({
       </div>
 
       {/* Mobile Cards */}
-      <div className="divide-y divide-black/8 border-t border-black/8 md:hidden">
+      <div className="divide-y divide-black/8 border-t border-black/8 lg:hidden">
         {links.map((link) => {
           const isCopied = copiedKey === link.id;
           return (
@@ -302,20 +309,18 @@ export function LinksTable({
                       href={link.shortUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-mono text-xs font-medium text-[#0f766e]"
+                      className="font-mono text-sm font-medium text-[#0b3048]"
                     >
                       /r/{link.shortCode}
                     </a>
                     {link.category ? (
-                      <span className="font-mono text-[11px] text-[#737373]">
+                      <span className="font-mono text-xs text-[#737373]">
                         {CATEGORY_LABELS[link.category]}
                       </span>
                     ) : null}
                   </div>
                   {link.title ? (
-                    <p className="mt-1 truncate text-sm font-medium text-[#171717]">
-                      {link.title}
-                    </p>
+                    <p className="mt-1 truncate text-sm font-medium text-[#0b3048]">{link.title}</p>
                   ) : null}
                 </div>
                 <StatusCell link={link} />
@@ -325,25 +330,33 @@ export function LinksTable({
                 href={link.originalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="block truncate text-xs text-[#737373]"
+                className="block truncate text-sm text-[#737373]"
               >
                 {truncateUrl(link.originalUrl, 52)}
               </a>
+              {link.originalUrl.length > 42 ? (
+                <details className="text-sm text-[#0b3048]">
+                  <summary className="cursor-pointer">Full destination</summary>
+                  <p className="mt-1 break-all select-all font-mono text-xs text-[#525252]">
+                    {link.originalUrl}
+                  </p>
+                </details>
+              ) : null}
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-[#525252]">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#525252]">
                 <span className="tabular-nums">
-                  <strong className="font-medium text-[#171717]">
+                  <strong className="font-medium text-[#0b3048]">
                     {formatNumber(link.visitCount)}
                   </strong>{" "}
                   visits
                 </span>
-                <span>{formatShortDate(link.createdAt)}</span>
+                <span>Created {formatShortDate(link.createdAt)}</span>
                 <span>
-                  {link.expiresAt ? `Exp ${formatShortDate(link.expiresAt)}` : "Never"}
+                  {link.expiresAt ? `Expires ${formatDateTime(link.expiresAt)}` : "No expiry"}
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="mobile-actions flex items-center gap-2">
                 <Button
                   variant="secondary"
                   size="sm"
@@ -351,7 +364,7 @@ export function LinksTable({
                   className="flex-1"
                 >
                   {isCopied ? (
-                    <Check className="h-3.5 w-3.5 text-[#15803d]" strokeWidth={1.75} />
+                    <Check className="h-3.5 w-3.5 text-[#246137]" strokeWidth={1.75} />
                   ) : (
                     <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
                   )}
@@ -392,7 +405,7 @@ export function LinksTable({
               aria-label="Rows per page"
               value={meta.limit}
               onChange={(e) => onLimitChange(Number(e.target.value))}
-              className="h-8 rounded-md border border-black/10 bg-white px-2 text-xs text-[#525252] focus:border-[#0f766e] focus:outline-none"
+              className="h-8 rounded-md border border-black/10 bg-white px-2 text-xs text-[#525252] focus:border-[#0b3048] focus:outline-none"
             >
               {[10, 20, 50].map((size) => (
                 <option key={size} value={size}>

@@ -11,10 +11,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       <input
         ref={ref}
         className={cn(
-          "h-10 w-full rounded-lg border bg-white px-3 text-sm text-[#171717] placeholder:text-[#737373] transition-colors duration-150 focus:outline-none focus:ring-2",
+          "h-10 w-full rounded-lg border bg-white px-3 text-sm text-[#0b3048] placeholder:text-[#737373] transition-colors duration-150 focus:outline-none focus:ring-2",
           hasError
             ? "border-[#b91c1c]/40 focus:border-[#b91c1c] focus:ring-[#b91c1c]/15"
-            : "border-black/10 focus:border-[#0f766e] focus:ring-[#0f766e]/15",
+            : "border-black/10 focus:border-[#0b3048] focus:ring-[#0b3048]/15",
           className,
         )}
         {...props}

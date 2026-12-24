@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { segmentTraffic } from "@/lib/traffic-model";
 import { buildInsightItems } from "@/services/insights.service";
 
 describe("buildInsightItems", () => {
@@ -57,5 +58,35 @@ describe("buildInsightItems", () => {
     const unused = items.find((i) => i.id === "never-opened");
     expect(traffic?.metric).toBe("0");
     expect(unused?.metric).toBe("100%");
+  });
+});
+
+describe("segmentTraffic (1D k-means)", () => {
+  it("isolates a skewed high-traffic cluster accurately", () => {
+    const segment = segmentTraffic([
+      { visits: 42, links: 1 },
+      { visits: 28, links: 1 },
+      { visits: 19, links: 1 },
+      { visits: 7, links: 1 },
+      { visits: 4, links: 1 },
+    ]);
+
+    expect(segment).toEqual({
+      links: 2,
+      visitedLinks: 5,
+      visits: 70,
+      total: 100,
+      minimum: 20,
+    });
+  });
+
+  it("returns null when data is too small or uniform", () => {
+    expect(segmentTraffic([{ visits: 10, links: 3 }])).toBeNull();
+    expect(
+      segmentTraffic([
+        { visits: 10, links: 3 },
+        { visits: 12, links: 3 },
+      ]),
+    ).toBeNull();
   });
 });

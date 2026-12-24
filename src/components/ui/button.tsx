@@ -12,33 +12,22 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantClasses: Record<Variant, string> = {
-  primary:
-    "bg-[#171717] text-white hover:bg-[#2a2a2a] focus-visible:ring-[#0f766e]",
+  primary: "bg-[#0b3048] text-white hover:bg-[#194b6b] focus-visible:ring-[#0b3048]",
   secondary:
-    "border border-black/10 bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:bg-[#f4f4f5] focus-visible:ring-[#0f766e]",
-  ghost:
-    "text-[#525252] hover:bg-[#f4f4f5] hover:text-[#171717] focus-visible:ring-[#0f766e]",
-  danger:
-    "bg-[#b91c1c] text-white hover:bg-[#991b1b] focus-visible:ring-[#b91c1c]",
+    "border border-black/10 bg-white text-[#0b3048] shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:bg-[#f4f4f5] focus-visible:ring-[#0b3048]",
+  ghost: "text-[#525252] hover:bg-[#f4f4f5] hover:text-[#0b3048] focus-visible:ring-[#0b3048]",
+  danger: "bg-[#b91c1c] text-white hover:bg-[#991b1b] focus-visible:ring-[#b91c1c]",
 };
 
 const sizeClasses: Record<Size, string> = {
-  sm: "h-8 px-3 text-[13px] font-medium rounded-lg gap-2",
-  md: "h-9 px-4 text-sm font-medium rounded-lg gap-2",
-  icon: "h-8 w-8 rounded-lg",
+  sm: "h-9 px-3 text-sm font-medium rounded-lg gap-2",
+  md: "h-10 px-4 text-sm font-medium rounded-lg gap-2",
+  icon: "h-9 w-9 rounded-lg",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   (
-    {
-      className,
-      variant = "primary",
-      size = "md",
-      loading = false,
-      disabled,
-      children,
-      ...props
-    },
+    { className, variant = "primary", size = "md", loading = false, disabled, children, ...props },
     ref,
   ) => {
     return (
