@@ -200,6 +200,95 @@ export const OPENAPI_SPEC = {
           "401": { description: "Unauthorized" },
         },
       },
+      patch: {
+        tags: ["Auth"],
+        summary: "Update current user display name and refresh session cookie",
+        security: [{ cookieAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["name"],
+                properties: {
+                  name: { type: ["string", "null"], maxLength: 100 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Updated user profile" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthorized" },
+        },
+      },
+      delete: {
+        tags: ["Auth"],
+        summary: "Permanently delete current account and cascade links and clicks",
+        security: [{ cookieAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["confirmation"],
+                properties: {
+                  confirmation: { type: "string", enum: ["DELETE"] },
+                  password: { type: "string" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Account deleted and cookie cleared" },
+          "400": { description: "Missing confirmation or password" },
+          "401": { description: "Unauthorized or invalid password" },
+        },
+      },
+    },
+    "/auth/change-password": {
+      post: {
+        tags: ["Auth"],
+        summary: "Change password for the signed-in account",
+        security: [{ cookieAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["currentPassword", "newPassword"],
+                properties: {
+                  currentPassword: { type: "string" },
+                  newPassword: { type: "string", minLength: 8, maxLength: 72 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Password changed successfully" },
+          "400": { description: "Validation error" },
+          "401": { description: "Invalid current password" },
+          "403": { description: "Restricted for demo workspaces" },
+          "429": { description: "Rate limit exceeded" },
+        },
+      },
+    },
+    "/auth/demo": {
+      post: {
+        tags: ["Auth"],
+        summary: "Create a private demo workspace populated with sample links",
+        responses: {
+          "201": { description: "Demo workspace created and cookie set" },
+          "409": { description: "Already signed in" },
+          "429": { description: "Rate limit exceeded" },
+        },
+      },
     },
     "/links": {
       get: {

@@ -19,7 +19,7 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const authenticated = await hasValidSessionCookie(request);
 
-  if (pathname.startsWith("/dashboard") && !authenticated) {
+  if ((pathname.startsWith("/dashboard") || pathname.startsWith("/settings")) && !authenticated) {
     const loginUrl = new URL("/login", request.url);
     return NextResponse.redirect(loginUrl);
   }
@@ -32,5 +32,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/login", "/register"],
+  matcher: ["/dashboard/:path*", "/settings/:path*", "/login", "/register"],
 };

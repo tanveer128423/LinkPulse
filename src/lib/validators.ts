@@ -88,6 +88,39 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Password is required.").max(128),
 });
 
+export const updateProfileSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .max(100, "Name must be 100 characters or fewer.")
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null)),
+});
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Current password is required.").max(128),
+    newPassword: z
+      .string()
+      .min(8, "New password must be at least 8 characters.")
+      .max(72, "New password must be 72 characters or fewer.")
+      .refine(
+        (val) => new TextEncoder().encode(val).byteLength <= MAX_BCRYPT_PASSWORD_BYTES,
+        { message: `New password must not exceed ${MAX_BCRYPT_PASSWORD_BYTES} bytes.` },
+      ),
+  })
+  .refine((data) => data.newPassword !== data.currentPassword, {
+    message: "New password must be different from your current password.",
+    path: ["newPassword"],
+  });
+
+export const deleteAccountSchema = z.object({
+  confirmation: z.literal("DELETE", {
+    errorMap: () => ({ message: 'Type "DELETE" to confirm account removal.' }),
+  }),
+  password: z.string().max(128).optional().default(""),
+});
+
 function buildSafeUrlSchema(appOriginOverride?: string) {
   return z
     .string()

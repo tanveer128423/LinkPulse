@@ -29,6 +29,10 @@ function isUniqueConstraintError(error: unknown): boolean {
   );
 }
 
+export function isDemoEmail(email: string): boolean {
+  return email.endsWith("@demo.invalid");
+}
+
 export async function registerUser(input: {
   email: string;
   password: string;
@@ -115,4 +119,97 @@ export async function getUserProfile(userId: string): Promise<AuthUser> {
   }
 
   return toAuthUser(user);
+}
+
+export async function updateUserProfile(
+  userId: string,
+  input: { name: string | null },
+): Promise<{ user: AuthUser; token: string }> {
+  const updated = await prisma.user.update({
+    where: { id: userId },
+    data: { name: input.name },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      createdAt: true,
+    },
+  });
+
+  const token = await signSessionToken({
+    userId: updated.id,
+    email: updated.email,
+    name: updated.name,
+  });
+
+  return { user: toAuthUser(updated), token };
+}
+
+export async function changeUserPassword(
+  userId: string,
+  input: { currentPassword: string; newPassword: string },
+): Promise<void> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      passwordHash: true,
+    },
+  });
+
+  if (!user) {
+    throw new AppError(404, "User account not found.", "NOT_FOUND");
+  }
+
+  if (isDemoEmail(user.email)) {
+    throw new AppError(
+      403,
+      "Password cannot be changed for a temporary demo workspace.",
+      "DEMO_ACCOUNT_RESTRICTED",
+    );
+  }
+
+  const valid = await verifyPassword(input.currentPassword, user.passwordHash);
+  if (!valid) {
+    throw new AppError(401, "Current password is incorrect.", "INVALID_PASSWORD");
+  }
+
+  const newHash = await hashPassword(input.newPassword);
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { passwordHash: newHash },
+  });
+}
+
+export async function deleteUserAccount(
+  userId: string,
+  input: { password: string },
+): Promise<void> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      passwordHash: true,
+    },
+  });
+
+  if (!user) {
+    throw new AppError(404, "User account not found.", "NOT_FOUND");
+  }
+
+  // Require current password for real accounts; private demo workspaces have a random unshown password
+  if (!isDemoEmail(user.email)) {
+    if (!input.password) {
+      throw new AppError(400, "Enter your current password to delete your account.", "PASSWORD_REQUIRED");
+    }
+    const valid = await verifyPassword(input.password, user.passwordHash);
+    if (!valid) {
+      throw new AppError(401, "Current password is incorrect.", "INVALID_PASSWORD");
+    }
+  }
+
+  // Cascade deletes all short_links and click_events owned by this user
+  await prisma.user.delete({ where: { id: user.id } });
 }
